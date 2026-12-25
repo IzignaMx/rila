@@ -8,6 +8,7 @@ import sys, os, json, zlib, math, io, re, time, random
 from collections import defaultdict, Counter
 from concurrent.futures import ThreadPoolExecutor
 from multiprocessing import get_context
+import heapq
 import numpy as np, shapely, shapely.ops, osmium, requests
 from shapely import STRtree, box, LineString, Point, Polygon
 from shapely.ops import unary_union
@@ -227,17 +228,33 @@ for hw, t, P in h.ways:
     if hw in ('steps', 'footway', 'path') and not yes(t, 'bridge'):
         a, b = P[0][0] in h.fb, P[-1][0] in h.fb
         if a != b and (hw == 'steps' or t.get('ramp') or t.get('incline')): h.lin.append((10, 1, P if b else P[::-1])); SUBE[(P[0] if a else P[-1])[0]] += 1
+# altura de las vías: los viaductos mandan y bajan con pendiente suave hasta el suelo
+RH = {}; RA = defaultdict(list)
+for k, l, P in h.lin:
+    if k > 4: continue
+    x, z = proj([p[1] for p in P], [p[2] for p in P]); D = np.hypot(np.diff(x), np.diff(z))
+    for q in range(1, len(P)): RA[P[q - 1][0]].append((P[q][0], D[q - 1])); RA[P[q][0]].append((P[q - 1][0], D[q - 1]))
+    if k in (2, 4):
+        for q in P: RH[q[0]] = max(RH.get(q[0], 0), min(5.8 * l, 17.4) + 1.2)
+cola = [(-v, n) for n, v in RH.items()]; heapq.heapify(cola)
+while cola:
+    v, n = heapq.heappop(cola); v = -v
+    if v < RH.get(n, 0) - 1e-6: continue
+    for m_, d in RA[n]:
+        w = v - d * .045
+        if w > RH.get(m_, 0) + .01: RH[m_] = w; heapq.heappush(cola, (-w, m_))
+del RA; PYE = [h.pt['py'][q] for q in range(len(h.pt['py']))]
 V = []; fin = Counter(q for k, l, P in h.lin if k == 9 for q in (P[0][0], P[-1][0]))
 for k, l, P in h.lin:
     x, z = proj([p[1] for p in P], [p[2] for p in P]); xy = np.column_stack([x, z]); L = LineString(xy)
     if not ZONA.intersects(L) or (k in (7, 8) and L.length < 12): continue
-    f0 = int(k == 9 and fin[P[0][0]] == 1 and not SUBE[P[0][0]]); f1 = int(k == 9 and fin[P[-1][0]] == 1 and not SUBE[P[-1][0]]); m = max(1, math.ceil(L.length / 125)) if k not in (5, 6, 9, 10) else 1
+    f0 = int(k == 9 and fin[P[0][0]] == 1 and not SUBE[P[0][0]]); f1 = int(k == 9 and fin[P[-1][0]] == 1 and not SUBE[P[-1][0]]); m = max(1, math.ceil(L.length / (60 if k < 5 else 125))) if k not in (5, 6, 9, 10) else 1; cu = np.r_[0, np.cumsum(np.hypot(np.diff(x), np.diff(z)))]; hh_ = np.array([RH.get(p[0], 0) for p in P]) if k < 5 else None
     if k in (5, 6):
-        for q in range(1, len(xy)): V.append((k, l, 0, LineString(xy[q - 1:q + 1])))
+        for q in range(1, len(xy)): V.append((k, l, 0, LineString(xy[q - 1:q + 1]), 9 if q == 1 else 25, 9 if q == len(xy) - 1 else 25))
         continue
     for q in range(m):
         g = shapely.ops.substring(L, q / m, (q + 1) / m, normalized=True) if m > 1 else L
-        if g.geom_type == 'LineString' and g.length > .5: V.append((k, l, f0 | f1 << 1, g.simplify(.3)))
+        if g.geom_type == 'LineString' and g.length > .5: V.append((k, l, f0 | f1 << 1, g.simplify(.3), *(np.interp([cu[-1] * q / m, cu[-1] * (q + 1) / m], cu, hh_) if k < 5 else (5.9 * min(l, 3), 0 if k == 10 else 5.9 * min(l, 3)))))
 log('infraestructura', Counter(v[0] for v in V))
 del h.ways, h.bld, h.areas
 
@@ -249,7 +266,7 @@ OG = np.array([max(polys(g), key=lambda p: p.area, default=None) if g.geom_type 
 if len(B):
     t_ = STRtree(B); i, j = t_.query(OG, predicate='intersects'); a = shapely.area(shapely.intersection(OG[i], np.array(B, object)[j])); s_ = np.zeros(len(OG)); np.add.at(s_, i, a); k = s_ < shapely.area(OG) * .18; OG, OH = OG[k], OH[k]
 log('huellas nuevas', len(OG), 'km2', round(float(shapely.area(OG).sum()) / 1e6, 1))
-z_ = np.load(f'{SRC}/alturas.npz'); AH = z_['h']; AX, AY, AR_ = z_['g']
+z_ = np.load(f'{SRC}/alturas.npz'); log('alturas', open(f'{SRC}/alturas.txt').read().strip().replace('\n', ' | ')); AH = z_['h']; AX, AY, AR_ = z_['g']
 def alt_ed(p):
     # altura del edificio: cuartil alto de los pixeles de 4 m que caen dentro
     b = p.bounds; n = max(1, min(9, int((b[2] - b[0]) / 3.2))); m = max(1, min(9, int((b[3] - b[1]) / 3.2))); X, Z = np.meshgrid(b[0] + (np.arange(n) + .5) * (b[2] - b[0]) / n, b[1] + (np.arange(m) + .5) * (b[3] - b[1]) / m); X, Z = X.ravel(), Z.ravel(); d = shapely.contains_xy(p, X, Z)
@@ -305,7 +322,7 @@ log('relieve', D.shape, 'm/px', round(PXM, 1), 'Zócalo', alt(*proj(-99.1332, 19
 RB = [e[12].buffer(e[5], quad_segs=3, cap_style='round') if e[2] in (0, 1, 2, 5, 6) and not (e[7] & 2 and (e[2] == 5 or e[13] > 260)) and not (e[7] & 1 and e[8] > 0 and e[2] in (1, 2, 5)) else None for e in E]
 ri = [i for i, g in enumerate(RB) if g is not None]; RT = STRtree([RB[i] for i in ri])
 # tableros de puente y andadores descubiertos: ningún edificio puede invadirlos
-UP = STRtree([e[12].buffer(e[5] + 1.3, quad_segs=2) for e in E if e[2] in (1, 2, 5) and e[7] & 1 and e[8] > 0]); VUP = STRtree([v[3].buffer({2: 4.5, 4: 5.5}[v[0]], quad_segs=2) for v in V if v[0] in (2, 4)])
+UP = STRtree([e[12].buffer(e[5] + 1.3, quad_segs=2) for e in E if e[2] in (1, 2, 5) and e[7] & 1 and e[8] > 0]); VUP = STRtree([v[3].buffer(4 if max(v[4], v[5]) > 1 else 2.8, quad_segs=2) for v in V if v[0] < 5])
 AND = STRtree([e[12].buffer(1.2, quad_segs=1, cap_style='flat') for e in E if e[2] in (3, 4) and not e[7] & 35])
 AT = STRtree([a[2] for a in AR]); BS = STRtree(B)
 BC = shapely.get_coordinates(shapely.centroid(np.array(B))); EM = np.array([e[12].interpolate(.5, normalized=True).coords[0] for e in E])
@@ -382,8 +399,12 @@ def cuadro(ij):
             if n: bn[len(bl)] = n
             bl.append((p, round(H1 * 10), k1 + (16 if H0 or h_ else 0) + (32 if com else 0))); tot += a
     for q in bB.get(ij, []): mete(B[q], *BT[q])
+    # camellones y franjas angostas entre calles: ahí las huellas automáticas son camiones, puestos o sombras
+    ANG = [p for p in M if 2 * p.area / max(1, p.exterior.difference(bx.exterior.buffer(.2)).length) < 8.5]; ANT = STRtree(ANG) if ANG else None
     for q in bO.get(ij, []):
-        p = OG[q]; pub = ut is not None and any(us[w][0] in (3, 4, 7) for w in ut.query(shapely.centroid(p), predicate='within')); h_ = OH[q]
+        p = OG[q]
+        if ANT is not None and len(ANT.query(shapely.centroid(p), predicate='within')): continue
+        pub = ut is not None and any(us[w][0] in (3, 4, 7) for w in ut.query(shapely.centroid(p), predicate='within')); h_ = OH[q]
         for g in ([p] if p.area < 190 or pub or (p.area > 900 and alt_ed(p) > 13) else lotes(p, rnd)): mete(g, h_ if h_ > 2.5 else 0, 0, '')
     hdr['ml'] = 1
     rings(out, 'b', [aro(b[0].exterior) for b in bl], o); out['bh'] = ('H', [b[1] for b in bl]); out['bk'] = ('B', [b[2] for b in bl]); hdr['bn'] = bn
@@ -402,7 +423,14 @@ def cuadro(ij):
     out['eh'] = ('B', [round(a[5] * 10) for a in A]); out['ni'] = ('I', ns); v = np.round((NX[ns] - o) * 10).astype(int) if ns else np.zeros((0, 2), int); out['nx'] = ('h', v[:, 0]); out['ny'] = ('h', v[:, 1]); out['ns'] = ('B', NS[ns] if ns else [])
     for k in PT:
         q = bP[k].get(ij, []); v = np.round((PT[k][q] - o) * 10).astype(int) if q else np.zeros((0, 2), int); out[k + 'x'] = ('h', v[:, 0]); out[k + 'y'] = ('h', v[:, 1])
-    q = [V[v] for v in bV.get(ij, [])]; rings(out, 'v', [v[3].coords for v in q], o); out['vt'] = ('B', [v[0] for v in q]); out['vl'] = ('B', [min(5, v[1]) for v in q]); out['vf'] = ('B', [v[2] for v in q])
+    q = []; UA = unary_union([U.buffer(.4)] + PA) if U is not None else None
+    for v in (V[v] for v in bV.get(ij, [])):
+        if v[0] in (7, 8) and UA is not None:
+            g = v[3].difference(UA); q += [(*v[:3], w, 0, 0) for w in getattr(g, 'geoms', [g]) if w.geom_type == 'LineString' and w.length > 3]
+        else: q.append(v)
+    rings(out, 'v', [v[3].coords for v in q], o); out['va'] = ('B', [round(v[4] * 10) for v in q]); out['vb'] = ('B', [round(v[5] * 10) for v in q])
+    rings(out, 'd', [aro(p.exterior) for p in polys(LIB.intersection(bx).simplify(.5)) if p.area > 6] if LIB is not None else [], o)
+    out['vt'] = ('B', [v[0] for v in q]); out['vl'] = ('B', [min(5, v[1]) for v in q]); out['vf'] = ('B', [v[2] for v in q])
     G = [a[2] for a in us if a[0] == 24]; rings(out, 'p', [aro(p.exterior) for g in G for p in polys(g.intersection(bx).simplify(.3)) if p.area > 12], o)
     # relieve cada 32 m, en decímetros, con diferencias por renglón
     g = np.arange(33) * 32.; gx, gz = np.meshgrid(o[0] + g, o[1] + g); hz = np.round(alt(gx, gz) * 10).astype(int); hdr['h0'] = int(hz[0, 0]); hz -= hdr['h0']; out['hz'] = ('h', np.diff(np.c_[np.zeros(33, int), hz], axis=1).ravel())
