@@ -21,10 +21,14 @@ jobs:
         with:
           path: fuente
           key: osm-cdmx-2026-12
+      - uses: actions/cache@v5
+        with:
+          path: fuente2
+          key: huellas-2026-12-${{ hashFiles('herramientas/fuentes.py') }}
       - name: Herramientas
         run: |
           sudo apt-get update -qq && sudo apt-get install -yqq osmium-tool
-          python3 -m venv v && v/bin/pip -q install osmium shapely numpy scipy pillow requests
+          python3 -m venv v && v/bin/pip -q install osmium shapely numpy scipy pillow requests pyarrow rasterio overturemaps
       - name: Extracto de OpenStreetMap
         run: |
           mkdir -p fuente
@@ -35,8 +39,16 @@ jobs:
             rm mexico.osm.pbf
           fi
           ls -la fuente
+      - name: Huellas y alturas de edificios
+        run: mkdir -p fuente2; PATH=$PWD/v/bin:$PATH v/bin/python -u herramientas/fuentes.py fuente2 2>&1 | tail -40; ls -la fuente2; cp fuente2/* fuente/ 
       - name: Construir cuadros
         run: set -o pipefail; mkdir -p salida; v/bin/python -u herramientas/ciudad.py fuente salida 2>&1 | tee salida/registro.txt
+      - name: Registro de fallas
+        if: failure()
+        run: |
+          mkdir -p falla && cp salida/registro.txt falla/ 2>/dev/null; cd falla && git init -qb datos-falla && git add -A
+          git -c user.name='github-actions[bot]' -c user.email='41898282+github-actions[bot]@users.noreply.github.com' commit -qm "Registro de falla"
+          git push -qf "https://x-access-token:${{ github.token }}@github.com/${{ github.repository }}" datos-falla
       - name: Guardar en datos-cdmx
         run: |
           cd salida && git init -qb datos-cdmx && git add -A

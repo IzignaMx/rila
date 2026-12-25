@@ -8,7 +8,7 @@ import sys, os, json, zlib, math, io, re, time, random
 from collections import defaultdict, Counter
 from concurrent.futures import ThreadPoolExecutor
 from multiprocessing import get_context
-import numpy as np, shapely, osmium, requests
+import numpy as np, shapely, shapely.ops, osmium, requests
 from shapely import STRtree, box, LineString, Point, Polygon
 from shapely.ops import unary_union
 from scipy.spatial import cKDTree
@@ -40,15 +40,21 @@ def num(s, d=None):
     m = re.search(r'\d+(\.\d+)?', s or ''); return float(m.group()) if m else d
 def yes(t, k): return t.get(k) in ('yes', 'true', '1')
 
+COM = {'restaurant', 'cafe', 'fast_food', 'bar', 'pub', 'pharmacy', 'bank', 'bureau_de_change', 'clinic', 'dentist', 'internet_cafe', 'ice_cream', 'nightclub', 'cinema', 'veterinary', 'post_office', 'marketplace', 'doctors'}
 class H(osmium.SimpleHandler):
     def __init__(s):
-        super().__init__(); s.f = osmium.geom.WKBFactory(); s.ways = []; s.areas = []; s.bld = []; s.adm = []; s.pt = defaultdict(list); s.poi = []; s.col = []; s.bad = 0
+        super().__init__(); s.f = osmium.geom.WKBFactory(); s.ways = []; s.areas = []; s.bld = []; s.adm = []; s.pt = defaultdict(list); s.poi = []; s.col = []; s.bad = 0; s.lin = []; s.fb = set()
     def node(s, n):
         if not n.tags: return
         t = dict(n.tags); p = (n.location.lon, n.location.lat); h = t.get('highway')
         if h == 'traffic_signals': s.pt['sg'].append(p)
         elif h == 'bus_stop': s.pt['bu'].append(p)
         elif h == 'stop': s.pt['al'].append(p)
+        if t.get('power') == 'tower': s.pt['tw'].append(p)
+        if t.get('aerialway') in ('pylon', 'station'): s.pt['py'].append(p)
+        if t.get('railway') == 'subway_entrance': s.pt['me'].append(p)
+        if t.get('amenity') == 'fuel': s.pt['ga'].append(p)
+        if 'shop' in t or t.get('amenity') in COM: s.pt['co'].append(p)
         if 'traffic_calming' in t: s.pt['to'].append(p)
         if t.get('natural') == 'tree': s.pt['tr'].append(p)
         if t.get('amenity') == 'bicycle_rental': s.pt['ec'].append(p)
@@ -68,9 +74,26 @@ class H(osmium.SimpleHandler):
         elif t.get('natural') in ('peak', 'volcano'): k = 'cerro'
         if k: s.poi.append((n, k, p))
     def way(s, w):
-        h = w.tags.get('highway')
-        if h not in CL: return
-        t = dict(w.tags)
+        h = w.tags.get('highway'); g = w.tags
+        if h not in CL:
+            # infraestructura lineal: vías, teleférico, alta tensión, bardas y rejas
+            lay = num(g.get('layer'), 0) * (-1 if (g.get('layer') or '').startswith('-') else 1); alto = g.get('bridge') in ('yes', 'viaduct') or lay > 0; rw = g.get('railway'); k = 0
+            if g.get('tunnel') in ('yes', 'covered') or lay < 0: return
+            if rw in ('subway', 'light_rail', 'monorail'): k = 4 if alto else 3
+            elif rw in ('rail', 'narrow_gauge') and g.get('service') not in ('yard', 'spur'): k = 2 if alto else 1
+            elif g.get('aerialway') in ('gondola', 'cable_car'): k = 5
+            elif g.get('power') == 'line': k = 6
+            elif g.get('barrier') in ('wall', 'city_wall', 'retaining_wall'): k = 7
+            elif g.get('barrier') == 'fence': k = 8
+            if k:
+                P = [(n.ref, n.lon, n.lat) for n in w.nodes if n.location.valid()]
+                if len(P) > 1: s.lin.append((k, max(1, int(lay)) if alto else 0, P))
+            return
+        t = dict(g)
+        if h in ('footway', 'path', 'cycleway', 'pedestrian', 'steps', 'corridor') and yes(t, 'bridge') and num(t.get('layer'), 1) > 0 and not (t.get('layer') or '').startswith('-'):
+            P = [(n.ref, n.lon, n.lat) for n in w.nodes if n.location.valid()]
+            if len(P) > 1: s.lin.append((9, int(num(t.get('layer'), 1)), P)); s.fb.update(p[0] for p in P)
+            return
         if yes(t, 'area') or t.get('indoor') == 'yes': return
         if h == 'service' and (t.get('service') in ('driveway', 'parking_aisle', 'drive-through', 'emergency_access') or t.get('access') in ('private', 'no')): return
         if h == 'track' and t.get('access') in ('private', 'no'): return
@@ -94,6 +117,8 @@ class H(osmium.SimpleHandler):
         elif n in ('water', 'wetland') or t.get('waterway') == 'riverbank' or u in ('basin', 'reservoir'): k = 20 if n != 'wetland' else 21
         elif t.get('place') == 'square' or (t.get('highway') == 'pedestrian'): k = 22
         elif t.get('aeroway') in ('runway', 'taxiway', 'apron', 'aerodrome'): k = 23
+        elif t.get('railway') == 'platform' or t.get('public_transport') == 'platform': k = 24
+        if q == 'fuel': c = a.outer_rings(); c = [(n.lon, n.lat) for r_ in c for n in r_]; s.pt['ga'].append((sum(p[0] for p in c) / len(c), sum(p[1] for p in c) / len(c)))
         if not (b or k or adm or t.get('historic') or t.get('tourism')): return
         try: g = shapely.from_wkb(bytes.fromhex(s.f.create_multipolygon(a)))
         except Exception: s.bad += 1; return
@@ -155,7 +180,7 @@ E = []; NP = {}; ALI = defaultdict(set)
 for hw, t, ids, xy in W:
     c = CL[hw]; rd = t.get('junction') in ('roundabout', 'circular'); o = t.get('oneway'); ow = o in ('yes', 'true', '1', '-1') or rd or (hw == 'motorway' and o != 'no')
     if o == '-1': ids = ids[::-1]; xy = xy[::-1]
-    ln, hf = ancho(hw, t, c, ow); fl = (1 if yes(t, 'bridge') or t.get('bridge') == 'viaduct' else 0) | (2 if yes(t, 'tunnel') else 0) | (4 if rd else 0) | (8 if hw == 'steps' else 0) | (16 if hw.endswith('_link') else 0)
+    ln, hf = ancho(hw, t, c, ow); fl = (1 if yes(t, 'bridge') or t.get('bridge') == 'viaduct' else 0) | (2 if yes(t, 'tunnel') else 0) | (4 if rd else 0) | (32 if yes(t, 'covered') or t.get('tunnel') == 'building_passage' or t.get('indoor') == 'yes' else 0) | (8 if hw == 'steps' else 0) | (16 if hw.endswith('_link') else 0)
     lay = int(max(-3, min(4, num(t.get('layer'), 0) * (-1 if (t.get('layer') or '').startswith('-') else 1)))); nm = t.get('name', '') if c != 6 or 'name' in t else ''
     bk = 0 if c > 2 else ciclo(t); v = num(t.get('maxspeed'), 0); nobici = c == 5 or t.get('bicycle') == 'no'
     if nm and c in (1, 2, 5):
@@ -179,7 +204,7 @@ def ptsm(k):
     v = h.pt[k]
     if not v: return np.zeros((0, 2))
     x, z = proj([p[0] for p in v], [p[1] for p in v]); return np.column_stack([x, z])
-PT = {k: ptsm(k) for k in ('sg', 'bu', 'tr', 'ec', 'to', 'al')}
+PT = {k: ptsm(k) for k in ('sg', 'bu', 'tr', 'ec', 'to', 'al', 'tw', 'py', 'me', 'ga')}; CO = ptsm('co')
 d, _ = cKDTree(PT['sg']).query(NX); NS = np.array([int(d[i] < 14 and deg[k] >= 3) for i, k in enumerate(NP)], np.uint8)
 log('puntos', {k: len(v) for k, v in PT.items()}, 'cruces con semáforo', int(NS.sum()))
 
@@ -196,7 +221,54 @@ for t, g in h.bld:
         B.append(p); BT.append((H0, k, n))
 AR = [(k, n, p) for k, n, g in h.areas for p in polys(shapely.make_valid(pg(g))) if p.area > 25 and ZONA.intersects(p)]
 log('edificios', len(B), 'con altura', sum(1 for b in BT if b[0]), 'áreas', len(AR), Counter(a[0] for a in AR))
+# infraestructura en tramos de 125 m
+SUBE = defaultdict(int)
+for hw, t, P in h.ways:
+    if hw in ('steps', 'footway', 'path') and not yes(t, 'bridge'):
+        a, b = P[0][0] in h.fb, P[-1][0] in h.fb
+        if a != b and (hw == 'steps' or t.get('ramp') or t.get('incline')): h.lin.append((10, 1, P if b else P[::-1])); SUBE[(P[0] if a else P[-1])[0]] += 1
+V = []; fin = Counter(q for k, l, P in h.lin if k == 9 for q in (P[0][0], P[-1][0]))
+for k, l, P in h.lin:
+    x, z = proj([p[1] for p in P], [p[2] for p in P]); xy = np.column_stack([x, z]); L = LineString(xy)
+    if not ZONA.intersects(L) or (k in (7, 8) and L.length < 12): continue
+    f0 = int(k == 9 and fin[P[0][0]] == 1 and not SUBE[P[0][0]]); f1 = int(k == 9 and fin[P[-1][0]] == 1 and not SUBE[P[-1][0]]); m = max(1, math.ceil(L.length / 125)) if k not in (5, 6, 9, 10) else 1
+    if k in (5, 6):
+        for q in range(1, len(xy)): V.append((k, l, 0, LineString(xy[q - 1:q + 1])))
+        continue
+    for q in range(m):
+        g = shapely.ops.substring(L, q / m, (q + 1) / m, normalized=True) if m > 1 else L
+        if g.geom_type == 'LineString' and g.length > .5: V.append((k, l, f0 | f1 << 1, g.simplify(.3)))
+log('infraestructura', Counter(v[0] for v in V))
 del h.ways, h.bld, h.areas
+
+# ---------- huellas reales de Overture (Google Open Buildings y Microsoft) y alturas por satélite
+import pyarrow.parquet as pq
+tb = pq.read_table(f'{SRC}/edificios.parquet', columns=['geometry', 'height', 'num_floors', 'class', 'sources']); so = [(q[0]['dataset'] if q else '') for q in tb['sources'].to_pylist()]; log('Overture', tb.num_rows, Counter(so))
+ok = np.array([q != 'OpenStreetMap' for q in so]); OG = pg(shapely.from_wkb(tb['geometry'].to_numpy(zero_copy_only=False)[ok])); OH = np.nan_to_num(np.array(tb['height'].to_numpy(zero_copy_only=False), float)[ok]); del tb, so
+OG = np.array([max(polys(g), key=lambda p: p.area, default=None) if g.geom_type != 'Polygon' else g for g in OG], object); ar = shapely.area(OG); k = (ar > 11) & (ar < 60000) & shapely.is_valid(OG) & shapely.intersects(ZONA, shapely.centroid(OG)); OG, OH = OG[k], OH[k]
+if len(B):
+    t_ = STRtree(B); i, j = t_.query(OG, predicate='intersects'); a = shapely.area(shapely.intersection(OG[i], np.array(B, object)[j])); s_ = np.zeros(len(OG)); np.add.at(s_, i, a); k = s_ < shapely.area(OG) * .18; OG, OH = OG[k], OH[k]
+log('huellas nuevas', len(OG), 'km2', round(float(shapely.area(OG).sum()) / 1e6, 1))
+z_ = np.load(f'{SRC}/alturas.npz'); AH = z_['h']; AX, AY, AR_ = z_['g']
+def alt_ed(p):
+    # altura del edificio: cuartil alto de los pixeles de 4 m que caen dentro
+    b = p.bounds; n = max(1, min(9, int((b[2] - b[0]) / 3.2))); m = max(1, min(9, int((b[3] - b[1]) / 3.2))); X, Z = np.meshgrid(b[0] + (np.arange(n) + .5) * (b[2] - b[0]) / n, b[1] + (np.arange(m) + .5) * (b[3] - b[1]) / m); X, Z = X.ravel(), Z.ravel(); d = shapely.contains_xy(p, X, Z)
+    if not d.any(): c = p.representative_point(); X, Z, d = np.array([c.x]), np.array([c.y]), np.array([True])
+    lo, la = inv(X[d], Z[d]); c = np.clip(((np.radians(lo) * 6378137 - AX) / AR_).astype(int), 0, AH.shape[1] - 1); r_ = np.clip(((AY - np.log(np.tan(np.pi / 4 + np.radians(la) / 2)) * 6378137) / AR_).astype(int), 0, AH.shape[0] - 1); v = AH[r_, c] / 2; v = v[v > 1.8]; return float(np.percentile(v, 75)) if v.size >= max(1, d.sum() * .25) else 0
+def lotes(p, r):
+    # las huellas automáticas unen varias casas: se separan en predios de 7 a 10 m por 13 a 17 m
+    q = np.asarray(p.minimum_rotated_rectangle.exterior.coords); e0, e1 = q[1] - q[0], q[2] - q[1]; l0, l1 = np.hypot(*e0), np.hypot(*e1); o = q[0]
+    if l0 < l1: o, e0, e1, l0, l1 = q[1], q[2] - q[1], q[0] - q[1], l1, l0
+    if l1 < 1: return [p]
+    e0, e1 = e0 / l0, e1 / l1; nv = max(1, round(l1 / 15)); R = []
+    for j in range(nv):
+        u = 0
+        while u < l0:
+            w = 7 + r.random() * 3.4
+            if l0 - u - w < 4.5: w = l0 - u
+            c = [o + e0 * a + e1 * b for a, b in ((u, l1 * j / nv), (u + w, l1 * j / nv), (u + w, l1 * (j + 1) / nv), (u, l1 * (j + 1) / nv))]; u += w; R += [g for g in polys(p.intersection(Polygon(c))) if g.area > 16]
+    return R or [p]
+OB = np.column_stack([shapely.get_x(shapely.centroid(OG)), shapely.get_y(shapely.centroid(OG))])
 
 # ---------- relieve: mosaico Terrarium z13, sin techos en zonas planas
 x0, z0, x1, z1 = [float(v) for v in ZONA.bounds]; I0, J0, I1, J1 = math.floor(x0 / T), math.floor(z0 / T), math.floor(x1 / T), math.floor(z1 / T); ZT = 13
@@ -232,13 +304,16 @@ log('relieve', D.shape, 'm/px', round(PXM, 1), 'Zócalo', alt(*proj(-99.1332, 19
 # ---------- cuadros
 RB = [e[12].buffer(e[5], quad_segs=3, cap_style='round') if e[2] in (0, 1, 2, 5, 6) and not (e[7] & 2 and (e[2] == 5 or e[13] > 260)) and not (e[7] & 1 and e[8] > 0 and e[2] in (1, 2, 5)) else None for e in E]
 ri = [i for i, g in enumerate(RB) if g is not None]; RT = STRtree([RB[i] for i in ri])
+# tableros de puente y andadores descubiertos: ningún edificio puede invadirlos
+UP = STRtree([e[12].buffer(e[5] + 1.3, quad_segs=2) for e in E if e[2] in (1, 2, 5) and e[7] & 1 and e[8] > 0]); VUP = STRtree([v[3].buffer({2: 4.5, 4: 5.5}[v[0]], quad_segs=2) for v in V if v[0] in (2, 4)])
+AND = STRtree([e[12].buffer(1.2, quad_segs=1, cap_style='flat') for e in E if e[2] in (3, 4) and not e[7] & 35])
 AT = STRtree([a[2] for a in AR]); BS = STRtree(B)
 BC = shapely.get_coordinates(shapely.centroid(np.array(B))); EM = np.array([e[12].interpolate(.5, normalized=True).coords[0] for e in E])
 def bucket(xy):
     d = defaultdict(list)
     for i, (a, b) in enumerate(np.floor(xy / T).astype(int)): d[(a, b)].append(i)
     return d
-bB, bE = bucket(BC), bucket(EM); bP = {k: bucket(v) for k, v in PT.items()}
+bB, bE, bO, bV, bC = bucket(BC), bucket(EM), bucket(OB), bucket(np.array([v[3].interpolate(.5, normalized=True).coords[0] for v in V])), bucket(CO); bP = {k: bucket(v) for k, v in PT.items()}
 DT = {'b': np.int8, 'B': np.uint8, 'h': np.int16, 'H': np.uint16, 'I': np.uint32}
 def pack(hdr, out):
     blob = b''; hdr['a'] = []
@@ -280,25 +355,37 @@ def cuadro(ij):
         if g is not None and U is not None and key != 'w': g = g.difference(U)
         P = [p for p in polys(shapely.make_valid(g.simplify(.6))) if p.area > 12] if g is not None else []; rings(out, key, [aro(p.exterior) for p in P], o)
         q = [(n, r) for n, p in enumerate(P) for r in p.interiors if Polygon(r).area > 20]; out[key + 'i'] = ('H', [n for n, _ in q]); rings(out, key + 'h', [aro(r) for _, r in q], o)
-    # edificios
-    bl = []; bn = {}; tot = 0
-    for q in bB.get(ij, []):
-        p = B[q]; H0, k, n = BT[q]
+    # edificios: primero los de OpenStreetMap, luego las huellas automáticas separadas en predios
+    bl = []; bn = {}; tot = 0; caja = bx.buffer(120); LIB = unary_union([g for t_ in (UP, VUP) for g in t_.geometries[t_.query(caja, predicate='intersects')]]) if len(UP.query(caja)) or len(VUP.query(caja)) else None; PA = [AND.geometries[q] for q in AND.query(caja, predicate='intersects')]; PT_ = STRtree(PA) if PA else None; CL_ = cKDTree(CO[[q for a in (-1, 0, 1) for b in (-1, 0, 1) for q in bC.get((i + a, j + b), [])]]) if any(bC.get((i + a, j + b)) for a in (-1, 0, 1) for b in (-1, 0, 1)) else None
+    def mete(p, H0, k, n):
+        nonlocal tot
         if U is not None and p.intersects(U):
-            a = p.area; ps = polys(p.difference(U)); p = max(ps, key=lambda v: v.area, default=None)
-            if p is None or p.area < a * .55: continue
-        p = p.simplify(.25) if p is not None else None
-        if p is None or p.geom_type != 'Polygon' or p.area < 10 or len(p.exterior.coords) < 4: continue
-        a = p.area; r = rnd.random()
-        if H0: H1 = H0
-        elif k == 4: H1 = 6 + r * 4
-        elif k == 5: H1 = 9 + r * 6
-        elif k == 7: H1 = 4 + r * 1.5
-        elif k == 2: H1 = (4 + int(r * 4)) * 2.9 + .8
-        elif k == 3: H1 = (2 + int(r * 4)) * 3.4 + .8
-        else: H1 = ((1 + (r > .3)) if a < 60 else (1 + (r > .15) + (r > .72)) if a < 260 else (2 + int(r * 3)) if a < 900 else (1 + int(r * 3))) * 2.9 + .8
-        if n: bn[len(bl)] = n
-        bl.append((p, round(H1 * 10), k + (16 if H0 else 0))); tot += a
+            a = p.area; p = max(polys(p.difference(U)), key=lambda v: v.area, default=None)
+            if p is None or p.area < a * .4: return
+        if LIB is not None and p.intersects(LIB):
+            a = p.area; p = max(polys(p.difference(LIB)), key=lambda v: v.area, default=None)
+            if p is None or p.area < max(18, a * .3): return
+        ps = [p]
+        if PT_ is not None:
+            q = [PA[v] for v in PT_.query(p, predicate='intersects')]; q = [v for v in q if v.intersection(p).area > 1.5]
+            if q: ps = [v for v in polys(p.difference(unary_union(q))) if v.area > 14]
+        for p in ps:
+            p = p.simplify(.3)
+            if p.geom_type != 'Polygon' or p.area < 10 or len(p.exterior.coords) < 4: continue
+            a = p.area; r = rnd.random(); h_ = H0 or alt_ed(p); com = CL_ is not None and any(p.distance(Point(CL_.data[w])) < 5 for w in CL_.query_ball_point(p.centroid.coords[0], 34)); uso = 0
+            if not k and ut is not None: uso = next((us[w][0] for w in ut.query(p.centroid, predicate='within') if us[w][0] in (3, 4)), 0)
+            k1 = k or (4 if uso == 4 and a > 150 else 3 if uso == 3 and a > 120 else 0)
+            if H0: H1 = H0
+            elif h_ and k1 in (4, 5, 7): H1 = max(4, h_)
+            elif h_: H1 = max(1, round((h_ - .4) / 2.95)) * 2.85 + .8
+            else: H1 = (1 + (r > .45) + (r > .93)) * 2.85 + .8 if k1 not in (4, 5) else 6 + r * 4
+            if n: bn[len(bl)] = n
+            bl.append((p, round(H1 * 10), k1 + (16 if H0 or h_ else 0) + (32 if com else 0))); tot += a
+    for q in bB.get(ij, []): mete(B[q], *BT[q])
+    for q in bO.get(ij, []):
+        p = OG[q]; pub = ut is not None and any(us[w][0] in (3, 4, 7) for w in ut.query(shapely.centroid(p), predicate='within')); h_ = OH[q]
+        for g in ([p] if p.area < 190 or pub or (p.area > 900 and alt_ed(p) > 13) else lotes(p, rnd)): mete(g, h_ if h_ > 2.5 else 0, 0, '')
+    hdr['ml'] = 1
     rings(out, 'b', [aro(b[0].exterior) for b in bl], o); out['bh'] = ('H', [b[1] for b in bl]); out['bk'] = ('B', [b[2] for b in bl]); hdr['bn'] = bn
     # calles
     nl = {}; ns = []; nm = {}; names = []; es = bE.get(ij, [])
@@ -315,6 +402,8 @@ def cuadro(ij):
     out['eh'] = ('B', [round(a[5] * 10) for a in A]); out['ni'] = ('I', ns); v = np.round((NX[ns] - o) * 10).astype(int) if ns else np.zeros((0, 2), int); out['nx'] = ('h', v[:, 0]); out['ny'] = ('h', v[:, 1]); out['ns'] = ('B', NS[ns] if ns else [])
     for k in PT:
         q = bP[k].get(ij, []); v = np.round((PT[k][q] - o) * 10).astype(int) if q else np.zeros((0, 2), int); out[k + 'x'] = ('h', v[:, 0]); out[k + 'y'] = ('h', v[:, 1])
+    q = [V[v] for v in bV.get(ij, [])]; rings(out, 'v', [v[3].coords for v in q], o); out['vt'] = ('B', [v[0] for v in q]); out['vl'] = ('B', [min(5, v[1]) for v in q]); out['vf'] = ('B', [v[2] for v in q])
+    G = [a[2] for a in us if a[0] == 24]; rings(out, 'p', [aro(p.exterior) for g in G for p in polys(g.intersection(bx).simplify(.3)) if p.area > 12], o)
     # relieve cada 32 m, en decímetros, con diferencias por renglón
     g = np.arange(33) * 32.; gx, gz = np.meshgrid(o[0] + g, o[1] + g); hz = np.round(alt(gx, gz) * 10).astype(int); hdr['h0'] = int(hz[0, 0]); hz -= hdr['h0']; out['hz'] = ('h', np.diff(np.c_[np.zeros(33, int), hz], axis=1).ravel())
     z = pack(hdr, out); open(f'{OUT}/t/{i}_{j}.bin', 'wb').write(z)
@@ -372,6 +461,7 @@ if __name__ == '__main__':
     json.dump({'alcaldias': [a[0] for a in AL], 'colonias': col, 'calles': calles, 'lugares': lug}, open(f'{OUT}/lugares.json', 'w'), ensure_ascii=False, separators=(',', ':'))
     log('buscador: calles', len(calles), 'colonias', len(col), 'lugares', len(lug), Counter(l[1] for l in lug))
     # ---------- informe por alcaldía
+    ne = sum(t[4] for t in TS); log('edificios finales', ne, 'huella km2', round(sum(t[5] for t in TS) / 1e6, 1))
     par = list(range(len(NX)))
     def fnd(a):
         while par[a] != a: par[a] = par[par[a]]; a = par[a]
@@ -385,5 +475,5 @@ if __name__ == '__main__':
         inf[nom] = {'km2': round(g.area / 1e6, 1), 'km_calles': round(km), 'conectado_pct': round(100 * sum(E[k][13] for k in q if roots[k] == big) / 1000 / max(km, .001), 1), 'con_nombre_pct': round(100 * sum(E[k][13] for k in q if E[k][6]) / 1000 / max(km, .001)), 'edificios': len(b), 'huella_pct': round(100 * sum(B[k].area for k in b) / g.area, 1), 'altura_min': round(float(al.min())), 'altura_max': round(float(al.max()))}
     json.dump({'fecha_osm': open(f'{SRC}/fecha.txt').read().strip() if os.path.exists(f'{SRC}/fecha.txt') else '', 'cuadros': len(TS), 'bytes': peso, 'alcaldias': inf}, open(f'{OUT}/informe.json', 'w'), ensure_ascii=False, indent=1)
     json.dump([t[:3] + (t[7],) for t in TS], open(f'{OUT}/cuadros.json', 'w'), separators=(',', ':'))
-    open(f'{OUT}/LEEME.md', 'w').write('Datos generados por `herramientas/ciudad.py`. Calles, edificios y usos: © colaboradores de OpenStreetMap, licencia ODbL 1.0. Relieve: Terrain Tiles en AWS, con datos de SRTM y otras fuentes.\n')
+    open(f'{OUT}/LEEME.md', 'w').write('Datos generados por `herramientas/ciudad.py`. Calles, edificios y usos: © colaboradores de OpenStreetMap, licencia ODbL 1.0. Huellas adicionales: Overture Maps Foundation, con datos de Google Open Buildings y Microsoft, ODbL. Alturas: Google Open Buildings 2.5D Temporal, CC BY 4.0. Relieve: Terrain Tiles en AWS, con datos de SRTM y otras fuentes.\n')
     for k, v in inf.items(): log(k, v)
