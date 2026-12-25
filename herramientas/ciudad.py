@@ -118,10 +118,17 @@ assert len(AL) == 16, f'esperaba 16 alcaldías y hay {len(AL)}'
 ZONA = CD.buffer(260).simplify(20); shapely.prepare(ZONA)
 
 # ---------- red de calles
-W = []
+W = []; SINT = 0
 for hw, t, P in h.ways:
     x, z = proj([p[1] for p in P], [p[2] for p in P]); L = LineString(np.column_stack([x, z]))
-    if ZONA.intersects(L): W.append((hw, t, [p[0] for p in P], np.column_stack([x, z])))
+    if not ZONA.intersects(L): continue
+    # ningún tramo pasa de unos 130 m: así cada bloque del juego dibuja solo lo suyo
+    ids = [P[0][0]]; pt = [(x[0], z[0])]
+    for q in range(1, len(P)):
+        d = math.hypot(x[q] - x[q - 1], z[q] - z[q - 1]); m = math.ceil(d / 125)
+        for u in range(1, m): SINT -= 1; ids.append(SINT); pt.append((x[q - 1] + (x[q] - x[q - 1]) * u / m, z[q - 1] + (z[q] - z[q - 1]) * u / m))
+        ids.append(P[q][0]); pt.append((x[q], z[q]))
+    W.append((hw, t, ids, np.array(pt)))
 use = Counter()
 for hw, t, ids, xy in W:
     use.update(ids); use[ids[0]] += 1; use[ids[-1]] += 1
@@ -154,7 +161,7 @@ for hw, t, ids, xy in W:
     cu = 0; i0 = 0
     for i in range(1, len(ids)):
         cu += float(np.hypot(*(xy[i] - xy[i - 1])))
-        if use[ids[i]] > 1 or i == len(ids) - 1 or cu > 600 or (ids[i0] == ids[0] == ids[-1] and i == len(ids) // 2):
+        if use[ids[i]] > 1 or i == len(ids) - 1 or cu > 95 or (ids[i0] == ids[0] == ids[-1] and i == len(ids) // 2):
             seg = xy[i0:i + 1]; a, b = ids[i0], ids[i]
             if cu > .5 and a != b:
                 NP[a] = seg[0]; NP[b] = seg[-1]; g = LineString(seg).simplify(.35)
