@@ -1,1 +1,1 @@
-Datos generados por `herramientas/ciudad.py`. Calles, edificios y usos: © colaboradores de OpenStreetMap, licencia ODbL 1.0. Relieve: Terrain Tiles en AWS, con datos de SRTM y otras fuentes.
+Datos generados por `herramientas/ciudad.py`. Calles, edificios y usos: © colaboradores de OpenStreetMap, licencia ODbL 1.0. Huellas adicionales: Overture Maps Foundation, con datos de Google Open Buildings y Microsoft, ODbL. Alturas: Google Open Buildings 2.5D Temporal, CC BY 4.0. Relieve: Terrain Tiles en AWS, con datos de SRTM y otras fuentes.

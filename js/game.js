@@ -126,7 +126,7 @@ function wire(){MAPA.init();$$('[data-m]').forEach(b=>b.onclick=()=>b.dataset.m=
 /* ---------- bucle ---------- */
 function size(){const c=gl.canvas,d=Math.min(devicePixelRatio||1,Q.dpr),w=Math.max(2,innerWidth*d|0),h=Math.max(2,innerHeight*d|0);if(c.width!==w||c.height!==h){c.width=w;c.height=h}resize(w*Q.sc*G.sc|0,h*Q.sc*G.sc|0)}
 function sim(dt){if(G.st==='menu'){IN.ped=.4;IN.brk=0;IN.spr=0;const r=nearRoad(P.x,P.z);if(r){const e=r.e,q=onE(e,Math.min(e.L,r.s+9)),o=e.dl?e.bk*(e.hw-1.02):e.hw-1.4,tx=q.x-q.dz*o,tz=q.z+q.dx*o;IN.steer=clamp(-angd(Math.atan2(tx-P.x,tz-P.z),P.yaw)*2.2,-1,1);if(r.s>e.L-30||P.down){putAt(spot('angel'))}}}else input(dt);
- const n=Math.max(1,Math.ceil(dt/.0125));for(let i=0;i<n;i++)bikeStep(dt/n);if(G.st==='menu')EV.length=0;carsStep(dt);pedsStep(dt)}
+ const n=Math.max(1,Math.ceil(dt/.0125));for(let i=0;i<n;i++)bikeStep(dt/n);if(G.st==='menu')EV.length=0;carsStep(dt);trenes(dt);pedsStep(dt)}
 function frame(now){if(!window.__shot)requestAnimationFrame(frame);if(G.st==='load')return;const raw=G.lt?(now-G.lt)/1000:.016;G.lt=now;const dt=clamp(raw,.001,.05);if(G.st==='pause'||G.st==='carga'||MAPA.on)return;
  R.time+=dt;if(G.st!=='end'){sim(dt);if(G.st==='play'){G.t+=dt;ENV.hour=(ENV.hour+dt*(G.mode==='libre'?.0035:.0016))%24;jobStep(dt);vialStep(dt)}}wxStep(dt);partsStep(dt);streamChunks(P.x,P.z,Q.near,1);draw1(dt);if(G.st==='play'){hud(dt);events()}else EV.length=0;audioStep(dt);if(P.adr>.45&&G.st==='play'){G.hb=(G.hb||0)-dt;if(G.hb<0){G.hb=.95-.4*P.adr;SFX.heart(P.adr)}}
  // resolución dinámica: baja si faltan cuadros, sube si sobran; si bajar no ayuda, el límite no es la GPU y se restaura
