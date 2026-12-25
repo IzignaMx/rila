@@ -15,22 +15,10 @@
 let LEY=1,TRAF=1;
 const CARS=[],TRK=new Map(),TURN=[];let nearE=[],neT=0;const CO={};
 /* semáforo: 0 rojo, 1 ámbar, 2 verde */
-function light(N,g){const T=54,t=(R.time+(N.ph||0)*T)%T,h=T*.56;if(g===0)return t<h-4?2:t<h-1?1:0;return t<h?0:t<T-4?2:t<T-1?1:0}
+function light(N,g){const G=raiz(N);if(G.ph===undefined)G.ph=hash(G.x+O_[0]|0,G.z+O_[1]|0);const T=54,t=(R.time+G.ph*T)%T,h=T*.56;if(g===0)return t<h-4?2:t<h-1?1:0;return t<h?0:t<T-4?2:t<T-1?1:0}
 /* preferencia sin semáforo: 1 hace alto y cede a la vía mayor, 2 uno y uno */
 const prio=(N,e)=>N.sig||N.k<3||N.ring||e.c>2||e.gl||e.in?0:e.rk<N.mx-2.5?1:e.c===0?2:0;
 const lanes=e=>e.ow?e.ln:Math.max(1,e.ln>>1),parks=e=>e.c===0&&e.hw>=4.1,endN=v=>C.N[v.dir>0?v.e.b:v.e.a];
-/* datos legales de cada calle: límite, jerarquía, línea de alto, área de espera ciclista, carril exclusivo y paradas */
-function buildRules(){const prim=/Reforma|Insurgentes|Av\. Chapultepec|Av\. Cuauhtémoc|Eje Central|Av\. Juárez|Av\. Hidalgo|Bucareli|20 de Noviembre|Pino Suárez|Izazaga|Arcos de Belén|Circuito Interior/;
- C.N.forEach((N,i)=>N.id=i);for(const N of C.N){N.k=N.e.filter(e=>e.c<3).length;N.ring=N.e.some(e=>e.gl);N.fq=[];N.mx=0;N.g=N}
- /* cruces compuestos: los semáforos a menos de 40 m comparten ciclo y orientación */
- const raiz=N=>{while(N.g!==N)N=N.g;return N};for(const e of C.E){const a=C.N[e.a],b=C.N[e.b];if(e.c<3&&a.sig&&b.sig&&e.L<40)raiz(a).g=raiz(b)}
- for(const N of C.N){const G=N.g=raiz(N);N.ph=hash(G.x|0,G.z|0);if(N.sig&&G.ref===undefined){let m=null;for(const M of C.N)if(raiz(M)===G)for(const f of M.e)if(f.c<3&&f.L>12&&(!m||f.c>m.c||f.c===m.c&&f.hw>m.hw))m=f;if(m){const g=endDir(m,m.a);G.ref=Math.atan2(g[1],g[0])}}}for(const N of C.N)if(N.sig&&N.g.ref!==undefined)N.ref=N.g.ref;
- for(const e of C.E){e.stp=[];e.bx=[0,0];e.li=e.L-e.tr[0]-e.tr[1];{const k=e.L<18||e.li<11?1.2:5.6;e.sl=[k,k]}e.in=e.c<3&&e.li<9&&(C.N[e.a].g===C.N[e.b].g||e.li<5)?1:0;if(e.c>2)continue;const nm=C.names[e.nm]||'',q=onE(e,e.L/2),z=zoneAt(q.x,q.z),p=e.c===2||e.c===1&&prim.test(nm),lateral=C.isRF(e)&&e.hw<=3.7;
-  e.kmh=p&&!lateral?50:e.c===1||z===3||z===5?40:30;e.vm=e.kmh/3.6;e.mb=/Insurgentes/.test(nm)&&e.ow&&e.ln>2?1:0;e.rk=(p?30:e.c===1?20:10)+Math.min(9,e.hw)+(e.ow?0:.5);
-  for(const k of[0,1]){const N=C.N[k?e.b:e.a];if(N.sig&&(k||!e.ow)&&e.L-e.tr[0]-e.tr[1]>36&&(e.c>0||e.dl)){e.bx[k]=1;e.sl[k]=9.2}N.mx=Math.max(N.mx,e.rk)}}
- for(const p of C.bus){const n=findRoad(p[0],p[1]);if(!n||n.d>n.e.hw+9)continue;const e=n.e,q=onE(e,n.s),dir=e.ow||((p[0]-q.x)*-q.dz+(p[1]-q.z)*q.dx)>0?1:-1,s=dir>0?n.s:e.L-n.s,a=e.tr[dir>0?0:1]+16,b=e.L-e.tr[dir>0?1:0]-13;if(b>a)e.stp.push({s:clamp(s,a,b),dir})}
- /* callejones sin salida legal dentro del mapa: nadie entra en ellos */
- for(const e of C.E)e.cul=[0,0];for(let k=0,ch=1;ch&&k<40;k++){ch=0;for(const e of C.E)if(e.c<3)for(const d of e.ow?[1]:[0,1])if(!e.cul[d]){const N=C.N[d?e.b:e.a];if(inCov(N.x,N.z,75)&&!options({e,dir:d?1:-1,ty:0,k:0}).length){e.cul[d]=1;ch=1}}}}
 const TY={res:[[0,.27],[1,.2],[2,.10],[3,.17],[4,.05],[5,.05],[9,.02],[10,.14]],av:[[0,.29],[1,.16],[2,.06],[3,.19],[4,.04],[5,.05],[6,.035],[7,.03],[9,.02],[10,.125]]};
 function spawnEdge(ini){if(!nearE.length)return;for(let t=0;t<7;t++){let r=Math.random()*nearE.W,e=null;for(const q of nearE){r-=q.w;if(r<=0){e=q.e;break}}if(!e)return;const dir=e.ow||e.cul[0]?1:e.cul[1]||Math.random()<.5?-1:1,s=e.tr[dir>0?0:1]+2+Math.random()*Math.max(1,e.L-e.tr[0]-e.tr[1]-12),p=onE(e,dir>0?s:e.L-s),d=Math.hypot(p.x-P.x,p.z-P.z),f=(p.x-P.x)*Math.sin(P.yaw)+(p.z-P.z)*Math.cos(P.yaw);if(d<(ini?13:f<0?42:Math.min(112,Q.near*.62)))continue;if(!inCov(p.x,p.z,14))continue;
   const cy=Math.random()<(e.dl?.2:.05);let ty=11;if(!cy){let q=Math.random();for(const[k,w]of e.c?TY.av:TY.res){q-=w;if(q<=0){ty=k;break}ty=0}if((C.isRF(e)&&e.ln>1||e.mb)&&Math.random()<(e.mb?.14:.05))ty=8}
@@ -43,9 +31,9 @@ const reg=v=>{const k=v.e.i*2+(v.dir>0?1:0);let a=TRK.get(k);if(!a)TRK.set(k,a=[
 function offs(v,e=v.e,k=v.k){if(v.bk)return e.dl?e.bk*(e.hw-1.02):v.dir*(e.hw-(parks(e)?2.9:.85));return laneO(e,k,v.dir)}
 function place(v,dt){let x,z,dx,dz;if(v.tn){const t=clamp(v.s/v.tn.L,0,1),q=v.tn,u=1-t;x=u*u*u*q.a[0]+3*u*u*t*q.b[0]+3*u*t*t*q.c[0]+t*t*t*q.d[0];z=u*u*u*q.a[1]+3*u*u*t*q.b[1]+3*u*t*t*q.c[1]+t*t*t*q.d[1];dx=3*u*u*(q.b[0]-q.a[0])+6*u*t*(q.c[0]-q.b[0])+3*t*t*(q.d[0]-q.c[0]);dz=3*u*u*(q.b[1]-q.a[1])+6*u*t*(q.c[1]-q.b[1])+3*t*t*(q.d[1]-q.c[1])}
  else{const s=v.dir>0?v.s:v.e.L-v.s,p=onE(v.e,s,CO),o=offs(v)+v.lat*v.dir;let ex=p.dx,ez=p.dz;const x0=p.x,z0=p.z,q=onE(v.e,clamp(s+2.5*v.dir,0,v.e.L),CO);if(Math.abs(q.dx-ex)+Math.abs(q.dz-ez)>.02){ex=lerp(ex,q.dx,.5);ez=lerp(ez,q.dz,.5);const l=Math.hypot(ex,ez);ex/=l;ez/=l}x=x0-ez*o;z=z0+ex*o;dx=ex*v.dir;dz=ez*v.dir}
- const ty=Math.atan2(dx,dz)-(v.lv||0)*clamp(1/Math.max(v.v,2),0,.3),d=angd(ty,v.yaw);v.yr=dt?d/dt:0;v.yaw=dt?v.yaw+d*Math.min(1,dt*9):ty;v.x=x;v.z=z}
+ const ty=Math.atan2(dx,dz)-(v.lv||0)*clamp(1/Math.max(v.v,2),0,.3),d=angd(ty,v.yaw);v.yr=dt?d/dt:0;v.yaw=dt?v.yaw+d*Math.min(1,dt*9):ty;v.x=x;v.z=z;const E_=v.e;if(v.tn){const q=v.tn.e,a=E_.hz?E_.hz[v.dir>0?1:0]:0,b=q.hz?q.hz[v.tn.dir>0?0:1]:0;v.el=lerp(a,b,clamp(v.s/v.tn.L,0,1));v.sl=0}else if(E_.hz){const s=v.dir>0?v.s:E_.L-v.s;v.el=elev(E_,s);v.sl=(elev(E_,s+v.dir*2)-elev(E_,s-v.dir*2))/4}else v.el=v.sl=0}
 /* salidas permitidas del siguiente cruce: t = 1 derecha, -1 izquierda, 0 de frente. Sin contraflujo ni vuelta en U */
-function options(v){const n=v.dir>0?v.e.b:v.e.a,h=endDir(v.e,n),hx=-h[0],hz=-h[1],O=[];for(const f of C.N[n].e){if(f===v.e||f.c>2||f.L<3)continue;let dir;if(f.a===n)dir=1;else if(!f.ow)dir=-1;else continue;if(f.cul&&f.cul[dir>0?1:0])continue;const g=endDir(f,n),c=hx*g[0]+hz*g[1],cr=hx*g[1]-hz*g[0];if(c<-.80)continue;const big=v.ty>=6&&v.ty<=9,p=onE(f,dir>0?Math.min(f.tr[0]+2.4,f.L/2):Math.max(f.L-f.tr[1]-2.4,f.L/2));
+function options(v){const n=v.dir>0?v.e.b:v.e.a,h=endDir(v.e,n),hx=-h[0],hz=-h[1],O=[];for(const f of C.N[n].e){if(f===v.e||f.c>2||f.L<3||f.sv&&!v.e.sv||f.vr&&v.bk)continue;base(f);let dir;if(f.a===n)dir=1;else if(!f.ow)dir=-1;else continue;if(f.cul&&f.cul[dir>0?1:0])continue;const g=endDir(f,n),c=hx*g[0]+hz*g[1],cr=hx*g[1]-hz*g[0];if(c<-.80)continue;const big=v.ty>=6&&v.ty<=9,p=onE(f,dir>0?Math.min(f.tr[0]+2.4,f.L/2):Math.max(f.L-f.tr[1]-2.4,f.L/2));
   O.push({e:f,dir,c,cr,t:c>.82?0:cr>0?1:-1,x:p.x,z:p.z,w:Math.exp((c-1)*1.7)*(f.c?1:.5)*(big&&!f.c?.05:1)*(f.nm===v.e.nm&&f.nm>=0?2.6:1)*(v.ty===8?(f.mb||C.isRF(f)?8:.05):1)})}return O}
 /* con strict solo elige movimientos permitidos desde el carril actual (art. 8 y 11, fr. VII) */
 function choose(v,strict){let O=options(v);if(!O.length)return null;if(strict&&!v.bk){const n=lanes(v.e),k0=v.e.mb&&v.ty!==8?1:0,q=O.filter(o=>!o.t||o.t>0&&v.k===n-1||o.t<0&&v.k===k0);if(q.length)O=q;else O.fz=1}let W=0,b=null;for(const o of O){W+=o.w;if(Math.random()*W<o.w)b=o}b=b||O[0];b.fz=O.fz||O.length<2;return b}
@@ -54,6 +42,8 @@ function espacio(v,x,n=0){const y=x.e,xs=x.dir>0?y.tr[0]:y.tr[1],B=TRK.get(y.i*2
  if(y.li<50&&!y.in&&(fr<1e8||(M.sig?light(M,sgrp(M,y))!==2:oc+en>0))){const q=y.li-(oc+en)/lanes(y);if(q<v.L+1.2)return q}
  if(fr<1e8)return fr-en/lanes(y);if(y.li>v.L+4||n>2)return 1e9;
  if(!x.n2)x.n2=choose({e:y,dir:x.dir,k:x.t>0?lanes(y)-1:0,ty:v.ty,bk:v.bk})||0;for(const o of TURN)if(o.tn.fe===y&&o!==v&&!o.bk&&o.v<1.5)return 0;if(en)return Math.max(0,y.li-en);if(M.sig&&!y.in&&light(M,sgrp(M,y))!==2)return y.li;return x.n2?y.li+espacio(v,x.n2,n+1):1e9}
+/* continuación de la misma calle: pasa al tramo siguiente sin perder carril ni separación lateral */
+function sigue(v){const x=v.nx,e=v.e,f=x.e,N=endN(v);if(N.k!==2||x.c<.97||lanes(f)!==lanes(e)||Math.abs(f.hw-e.hw)>.35||f.dl!==e.dl||f.bk!==e.bk||!!f.mb!==!!e.mb)return false;const s=v.s-(e.L-e.tr[v.dir>0?1:0])+f.tr[x.dir>0?0:1];unreg(v);v.e=f;v.dir=x.dir;v.s=s;v.nx=x.n2||null;v.alN=null;v.alt=0;reg(v);return true}
 function beginTurn(v){const x=v.nx,e=x.e,n=lanes(e),k0=e.mb&&v.ty!==8?1:0,a=[v.x,v.z],o=v.e,big=v.ty>5&&v.ty<10;let nk=v.bk?0:v.ty===8?(e.mb?0:n-1):big||x.t>0?n-1:x.t<0?k0:Math.max(k0,Math.min(n-1,Math.round(v.k/Math.max(1,lanes(o)-1)*(n-1))));const od=[Math.sin(v.yaw),Math.cos(v.yaw)];
  const nd=x.dir,s1=nd>0?Math.min(e.tr[0],e.L*.45):Math.max(e.L-e.tr[1],e.L*.55),q=onE(e,s1),of=offs({...v,e,dir:nd,k:nk},e,nk),d=[q.x-q.dz*of,q.z+q.dx*of],dd=[q.dx*nd,q.dz*nd],l=Math.hypot(d[0]-a[0],d[1]-a[1]),k=l*.36;v.tn={a,b:[a[0]+od[0]*k,a[1]+od[1]*k],c:[d[0]-dd[0]*k,d[1]-dd[1]*k],d,n2:x.n2,L:Math.max(1,l*(1.02+.10*(1-x.c))),N:endN(v),e,dir:nd,k:nk,fe:o,t:x.t,fz:x.fz,h:od};unreg(v);v.s=0;v.lat=0;v.fl=0;TURN.push(v)}
 /* ---------- consultas de preferencia ---------- */
@@ -65,13 +55,13 @@ function cicla(N,f,T){const r=P.road;if(!r||r.e!==f||P.down||P.v<1.2)return fals
 function ocupado(N,v,x){const h=[Math.sin(v.yaw),Math.cos(v.yaw)];for(const o of TURN){const t=o.tn;if(o===v||!t||t.N!==N||t.fe===v.e||o.bk)continue;if(!t.t&&!x.t&&h[0]*t.h[0]+h[1]*t.h[1]<-.7)continue;if(o.s>t.L*.86&&t.e!==x.e)continue;return true}return false}
 const enSentido=(e,v)=>{const A=TRK.get(e.i*2+(v.dir>0?0:1));if(A)for(const o of A){const d=e.L-o.s-v.s;if(d>-8&&d<28+o.v*4)return true}return false};// contraflujo ocupado
 /* ¿hay sitio para desplazarse tl metros dentro de la calle? (rebase a ciclistas) */
-function cabeLat(v,tl,rem,A){const e=v.e,W=v.W,pk=parks(e)?2.05:.22,x=offs(v)*v.dir+tl;let lim;if(e.ow)lim=-(e.hw-pk-(e.dl&&e.bk<0?2.2:0))+W/2+.05;else lim=(!v.lg||rem>30&&v.s>e.tr[v.dir>0?0:1]+8)&&!enSentido(e,v)?-(e.hw-pk)+W/2:W/2+.12;if(x<lim||x>e.hw-pk-(e.dl&&e.bk>0?2.2:0)-W/2)return false;
+function cabeLat(v,tl,rem,A){const e=v.e,W=v.W,pk=parks(e)&&!(e.dl&&(!e.ow||e.bk>0))?2.05:.22,x=offs(v)*v.dir+tl;let lim;if(e.ow)lim=-(e.hw-pk-(e.dl&&e.bk<0?2.2:0))+W/2+.05;else lim=(!v.lg||rem>30&&v.s>e.tr[v.dir>0?0:1]+8)&&!enSentido(e,v)?-(e.hw-pk)+W/2:W/2+.12;if(x<lim||x>e.hw-pk-(e.dl&&e.bk>0?2.2:0)-W/2)return false;
  const n=lanes(e);if(n>1&&Math.abs(tl)>laneW(e)/2-W/2+.2){const k=v.k+(tl<0?-1:1);if(k<(e.mb&&v.ty!==8?1:0))return false;if(k<n)for(const o of A)if(o!==v&&o.k===k&&!o.bk&&o.s-v.s<(o.L+v.L)/2+9&&v.s-o.s<(o.L+v.L)/2+4+o.v*.8)return false}return true}
 /* ¿cabe el cambio al carril k sin estorbar? */
 function cabe(v,k,A){for(const o of A){if(o===v||o.k!==k||o.bk)continue;const d=o.s-v.s,h=(o.L+v.L)/2;if(d>=0?d<h+3+Math.max(0,v.v-o.v)*1.6+v.v*.35:-d<h+3.5+Math.max(0,o.v-v.v)*2+o.v*.45)return false}for(const o of TURN)if(o.tn.e===v.e&&o.tn.k===k&&!o.bk&&v.s-v.e.tr[v.dir>0?0:1]<16)return false;return!plNear(v,(offs(v,v.e,k)-offs(v))*v.dir)}
 const plNear=(v,d)=>{const rx=P.x-v.x,rz=P.z-v.z,sx=Math.sin(v.yaw),cz=Math.cos(v.yaw),al=rx*sx+rz*cz,la=-(rx*cz-rz*sx);return Math.abs(la-d)<v.W/2+1.8&&al>-9&&al<9};
 /* ---------- paso de simulación ---------- */
-function carsStep(dt){neT-=dt;if(neT<=0||!nearE.length){neT=1.2;nearE=[];nearE.W=0;const S=new Set(),Rn=Math.min(Q.near,168);for(let x=P.x-Rn;x<=P.x+Rn;x+=32)for(let z=P.z-Rn;z<=P.z+Rn;z+=32)for(const[e]of rGrid.at(x,z))if(e.c<3&&e.L>16&&!(e.cul[1]&&(e.ow||e.cul[0]))&&!S.has(e)){S.add(e);const q=onE(e,e.L/2),w=e.ln*e.L*[.5,1.25,1.5][e.c]*(e.nm>=0&&P.road&&C.names[e.nm]===C.names[P.road.e.nm]?1.7:1)*(1.25-Math.min(1,Math.hypot(q.x-P.x,q.z-P.z)/240));nearE.push({e,w});nearE.W+=w}}
+function carsStep(dt){neT-=dt;if(neT<=0||!nearE.length){neT=1.2;nearE=[];nearE.W=0;const S=new Set(),Rn=Math.min(Q.near,168);for(let x=P.x-Rn;x<=P.x+Rn;x+=32)for(let z=P.z-Rn;z<=P.z+Rn;z+=32)for(const[e]of rGrid.at(x,z))if(e.c<3&&!e.sv&&e.rk&&e.L>16&&!(e.cul[1]&&(e.ow||e.cul[0]))&&!S.has(e)){S.add(e);const q=onE(e,e.L/2),w=e.ln*e.L*(e.vr?1.8:[.5,1.25,1.5][e.c])*(e.nm>=0&&P.road&&C.names[e.nm]===C.names[P.road.e.nm]?1.7:1)*(1.25-Math.min(1,Math.hypot(q.x-P.x,q.z-P.z)/240));nearE.push({e,w});nearE.W+=w}}
  const tgt=Math.min(Q.car,Math.round(nearE.W/40*TRAF)),ini=CARS.length<tgt*.35;for(let i=0;i<(ini?6:1)&&CARS.length<tgt;i++)spawnEdge(ini&&R.time<3);
  const fx=Math.sin(P.yaw),fz=Math.cos(P.yaw),wetK=1-.22*ENV.wet-.2*ENV.rain,noche=ENV.hour>=23||ENV.hour<5,pr=P.road;
  // ciclistas a la vista de los conductores; "lane" indica que va protegido en su ciclovía
@@ -85,7 +75,7 @@ function carsStep(dt){neT-=dt;if(neT<=0||!nearE.length){neT=1.2;nearE=[];nearE.W
    // seguimiento del vehículo de adelante
    const my=offs(v)*v.dir+v.lat;for(const o of A){const ds=o.s-v.s;if(o===v||ds<=0||ds>75||o.bk&&!v.bk)continue;const dl=Math.abs(offs(o)*o.dir+o.lat-my);if(dl<(W+o.W)/2+(v.fl?.03:v.bk&&!o.bk?.75:.18)||o.k===v.k&&v.bk===o.bk&&!v.fl&&!o.fl)near(ds-(o.L+v.L)/2,o.v,o)}
    if(x.end)vd=Math.min(vd,Math.max(1.5,rem*.5));
-   else if(rem<60){const st=rem-(v.fl||v.bk?5.6:e.sl[end]),rojo=N.sig&&!e.in?light(N,sgrp(N,e)):2;let h='';// h: motivo para esperar en la línea de alto
+   else if(rem<60){const st=rem-(v.fl||v.bk?5.6:e.sl[end]),rojo=N.sig&&!e.in?light(N,sgrp(N,e)):2,mid=N.k===2&&!N.sig&&x.c>.9;let h='';if(mid){const B=TRK.get(x.e.i*2+(x.dir>0?1:0)),s0=x.e.tr[x.dir>0?0:1];if(B)for(const o of B)if(o.bk===v.bk&&(o.bk||o.k===Math.min(v.k,lanes(x.e)-1)))near(rem+v.L/2+o.s-s0-(o.L+v.L)/2,o.v,o)}// h: motivo para esperar en la línea de alto
     for(const o of TURN)if(o.tn.fe===e&&o.k===v.k&&o.bk===v.bk){const g=rem+o.s-o.L/2;if(g>-2)near(g,o.v,o)}
     if(rojo===0){if(!(noche&&x.t>0&&v.alt>1&&!vienen(N,e,4,true)))h='rojo';if(st<1.5&&v.v<.4)v.alt+=dt}else if(rojo===1){if(st>v.v*v.v/4.6)h='ambar'}
     else if(e.in){if(N.k>2&&v.q<14&&vienen(N,e,2.6,true))h='cede'}
@@ -95,7 +85,7 @@ function carsStep(dt){neT-=dt;if(neT<=0||!nearE.length){neT=1.2;nearE=[];nearE.W
       if(pr){if(!v.lg)vd=Math.min(vd,3.6);else if(v.alN!==N){h='alto';if(st<1.6&&v.v<.4){v.alt+=dt;if(v.alt>.8){v.alN=N;v.alt=0;N.fq.push(v)}}}
        if(!h&&(menor?vienen(N,e,v.q>20?2:3.4):N.fq.length>1&&(N.fq=N.fq.filter(o=>!o.dead&&!o.tn&&o.alN===N))[0]!==v&&N.fq.includes(v)))h='cede'}}
      if(!h&&v.lg&&st>-1&&rem<20&&v.q<9&&N.e.some(f=>f!==e&&f.c<3&&cicla(N,f,2.2)))h='ciclista'}
-    if(!h&&!v.bk){if(st<3&&ocupado(N,v,x))h='cruce';
+    if(!h&&!v.bk&&!mid){if(st<3&&ocupado(N,v,x))h='cruce';
      else if(x.t<0&&st<10&&N.e.some(f=>{if(f===e||f===x.e||f.c>2)return false;const d=(f.b===N.id&&f.a!==N.id)?1:0,g=endDir(f,N.id);if(sx*g[0]+cz*g[1]<.7)return false;return(TRK.get(f.i*2+d)||[]).some(o=>!o.bk&&(!o.nx||(o.nx.t|0)>=0)&&o.v>1.2&&f.L-f.tr[d]-o.s-o.L/2<o.v*3.2+5)}))h='vuelta';
      else if(x.e.w&&x.e.w!==v&&x.e.wT>R.time-.4&&v.q<x.e.w.q-3&&st>v.v*v.v/7)h='uno y uno';// quien lleva más tiempo esperando la misma salida pasa primero
      else if(espacio(v,x)<v.L+1.2){h='bloqueo';if(v.q>4){const y=x.e;if(!y.w||y.wT<R.time-.4||v.q>=y.w.q)y.w=v;if(y.w===v)y.wT=R.time}if(v.q>5&&!(v.rb>R.time)){v.rb=R.time+4;const y=choose(v,true);if(y&&y.e!==x.e&&espacio(v,y)>=v.L+1.2){v.nx=y;v.av=R.time+1.8}}}else if(v.av>R.time)h='avisa'}
@@ -123,7 +113,7 @@ function carsStep(dt){neT-=dt;if(neT<=0||!nearE.length){neT=1.2;nearE=[];nearE.W
   // peatón justo enfrente, en cualquier parte
   for(const p of XP){const px=p.x-v.x,pz=p.z-v.z,a2=px*sx+pz*cz-v.L/2;if(a2>-.3&&a2<v.v*2.4+6&&Math.abs(px*cz-pz*sx)<W/2+.8)near(a2-1.1,0,'peaton')}
   // ciclistas: 1.50 m de separación o esperar detrás (art. 8, fr. V, y art. 17)
-  v.sigue=0;for(const b of BK){if(b.v===v||b.lane&&!v.tn)continue;const rx=b.x-v.x,rz=b.z-v.z,al=rx*sx+rz*cz,la=-(rx*cz-rz*sx);if(al<-(v.L/2+3)||al>46||Math.abs(la)>7)continue;const bs=b.vx*sx+b.vz*cz,hl=v.L/2;
+  v.sigue=0;for(const b of BK){if(b.v===v||b.lane&&!v.tn||Math.abs((b.pl?P.el||0:b.v.el||0)-(v.el||0))>2.5)continue;const rx=b.x-v.x,rz=b.z-v.z,al=rx*sx+rz*cz,la=-(rx*cz-rz*sx);if(al<-(v.L/2+3)||al>46||Math.abs(la)>7)continue;const bs=b.vx*sx+b.vz*cz,hl=v.L/2;
    if(v.bk||v.tn){if(al>0&&al<14&&Math.abs(la)<W/2+.8)near(al-hl-1.2,Math.max(0,bs),b);continue}
    if(b.dn){if(al>0&&al<24&&Math.abs(la)<W/2+1.6)near(al-hl-2.2,0,b);continue}
    const qt=bs<.4&&v.q>9||v.lento>R.time,nd=W/2+.3+(qt?(v.q>14||v.apr>R.time?.40:.85):v.lg?1.56:v.mg),izq=la>=-.2,tl=v.lat+la+(izq?-nd:nd);
@@ -137,8 +127,8 @@ function carsStep(dt){neT-=dt;if(neT<=0||!nearE.length){neT=1.2;nearE=[];nearE.W
   if(a<-6.4&&u>4&&lead&&lead.pl&&!(v.hc>R.time)){v.hc=R.time+6;emit('horn',[v.x,v.z,v.ty])}// claxon: solo para evitar un choque
   v.v=Math.max(0,u+a*dt);v.br=lerp(v.br,a<-.7||v.v<.2&&gap<4?1:0,.2);v.s+=v.v*dt;v.wr+=v.v/(vt.rw||.33)*dt;v.hn-=dt;
   const l0=v.lat,lm=dt*(v.fl?.9:Math.min(1.25,.15+.24*v.v));v.lat+=clamp((v.lt-v.lat)*(1-Math.exp(-dt*2.2)),-lm,lm);if(v.v<.3&&!v.fl)v.lat=l0;v.lv=dt?(v.lat-l0)/dt:0;
-  if(!v.tn){if(v.s>=v.e.L-v.e.tr[v.dir>0?1:0]-.05){if(!v.nx.end)beginTurn(v);else v.dead=1}}
+  if(!v.tn){if(v.s>=v.e.L-v.e.tr[v.dir>0?1:0]-.05){if(v.nx.end)v.dead=1;else if(!sigue(v))beginTurn(v)}}
   else if(v.s>=v.tn.L){const t=v.tn,j=TURN.indexOf(v);if(j>=0)TURN.splice(j,1);v.e=t.e;v.dir=t.dir;v.k=t.k;v.s=t.dir>0?Math.min(t.e.tr[0],t.e.L*.45):Math.min(t.e.tr[1],t.e.L*.45);v.tn=null;v.nx=t.n2||null;v.lt=0;v.lat=0;v.alN=null;v.alt=0;v.sgT=0;v.fs=0;reg(v)}
   place(v,dt);
   // choque con la bici
-  if(!P.down&&P.stun<=0){const hx=P.x+fx*.35-v.x,hz=P.z+fz*.35-v.z,l=hx*sx+hz*cz,w=hx*cz-hz*sx;if(Math.abs(l)<v.L/2+.32&&Math.abs(w)<W/2+.20){const rv=Math.hypot(Math.sin(v.yaw)*v.v-fx*P.v,Math.cos(v.yaw)*v.v-fz*P.v);if(rv>2.4)crash('trafico',clamp(rv/7,.6,1.8));else{P.v*=.3;P.x+=(w>0?cz:-cz)*.06;P.z+=(w>0?-sx:sx)*.06}v.v=Math.min(v.v,1);if(!(v.hc>R.time)){v.hc=R.time+2.5;emit('horn',[v.x,v.z,v.ty])}}}}}
+  if(!P.down&&P.stun<=0&&Math.abs((v.el||0)-(P.el||0))<2.2){const hx=P.x+fx*.35-v.x,hz=P.z+fz*.35-v.z,l=hx*sx+hz*cz,w=hx*cz-hz*sx;if(Math.abs(l)<v.L/2+.32&&Math.abs(w)<W/2+.20){const rv=Math.hypot(Math.sin(v.yaw)*v.v-fx*P.v,Math.cos(v.yaw)*v.v-fz*P.v);if(rv>2.4)crash('trafico',clamp(rv/7,.6,1.8));else{P.v*=.3;P.x+=(w>0?cz:-cz)*.06;P.z+=(w>0?-sx:sx)*.06}v.v=Math.min(v.v,1);if(!(v.hc>R.time)){v.hc=R.time+2.5;emit('horn',[v.x,v.z,v.ty])}}}}}

@@ -1,0 +1,167 @@
+{
+ "fecha_osm": "2026-12-24T21:21:14Z",
+ "cuadros": 1596,
+ "bytes": 18685246,
+ "alcaldias": {
+  "Azcapotzalco": {
+   "km2": 33.7,
+   "km_calles": 605,
+   "conectado_pct": 99.9,
+   "con_nombre_pct": 94,
+   "edificios": 1464,
+   "huella_pct": 8.0,
+   "altura_min": 2240,
+   "altura_max": 2265
+  },
+  "Benito Juárez": {
+   "km2": 26.8,
+   "km_calles": 592,
+   "conectado_pct": 100.0,
+   "con_nombre_pct": 96,
+   "edificios": 5781,
+   "huella_pct": 9.2,
+   "altura_min": 2236,
+   "altura_max": 2287
+  },
+  "Coyoacán": {
+   "km2": 54.2,
+   "km_calles": 949,
+   "conectado_pct": 99.8,
+   "con_nombre_pct": 93,
+   "edificios": 16922,
+   "huella_pct": 8.9,
+   "altura_min": 2236,
+   "altura_max": 2408
+  },
+  "Cuajimalpa de Morelos": {
+   "km2": 71.8,
+   "km_calles": 483,
+   "conectado_pct": 97.2,
+   "con_nombre_pct": 79,
+   "edificios": 9345,
+   "huella_pct": 2.9,
+   "altura_min": 2456,
+   "altura_max": 3784
+  },
+  "Cuauhtémoc": {
+   "km2": 32.7,
+   "km_calles": 667,
+   "conectado_pct": 100.0,
+   "con_nombre_pct": 96,
+   "edificios": 43584,
+   "huella_pct": 49.4,
+   "altura_min": 2236,
+   "altura_max": 2252
+  },
+  "Gustavo A. Madero": {
+   "km2": 88.5,
+   "km_calles": 1660,
+   "conectado_pct": 99.5,
+   "con_nombre_pct": 94,
+   "edificios": 4469,
+   "huella_pct": 3.3,
+   "altura_min": 2234,
+   "altura_max": 2707
+  },
+  "Iztacalco": {
+   "km2": 23.2,
+   "km_calles": 501,
+   "conectado_pct": 99.9,
+   "con_nombre_pct": 94,
+   "edificios": 2045,
+   "huella_pct": 5.2,
+   "altura_min": 2232,
+   "altura_max": 2238
+  },
+  "Iztapalapa": {
+   "km2": 113.7,
+   "km_calles": 2358,
+   "conectado_pct": 99.7,
+   "con_nombre_pct": 92,
+   "edificios": 7758,
+   "huella_pct": 3.9,
+   "altura_min": 2229,
+   "altura_max": 2583
+  },
+  "La Magdalena Contreras": {
+   "km2": 63.6,
+   "km_calles": 382,
+   "conectado_pct": 99.9,
+   "con_nombre_pct": 86,
+   "edificios": 646,
+   "huella_pct": 0.5,
+   "altura_min": 2340,
+   "altura_max": 3744
+  },
+  "Miguel Hidalgo": {
+   "km2": 46.6,
+   "km_calles": 771,
+   "conectado_pct": 99.7,
+   "con_nombre_pct": 95,
+   "edificios": 4334,
+   "huella_pct": 5.9,
+   "altura_min": 2243,
+   "altura_max": 2513
+  },
+  "Milpa Alta": {
+   "km2": 298.7,
+   "km_calles": 769,
+   "conectado_pct": 100.0,
+   "con_nombre_pct": 52,
+   "edificios": 151,
+   "huella_pct": 0.1,
+   "altura_min": 2241,
+   "altura_max": 3596
+  },
+  "Tlalpan": {
+   "km2": 315.3,
+   "km_calles": 1709,
+   "conectado_pct": 99.9,
+   "con_nombre_pct": 76,
+   "edificios": 10913,
+   "huella_pct": 0.9,
+   "altura_min": 2237,
+   "altura_max": 3745
+  },
+  "Tláhuac": {
+   "km2": 86.1,
+   "km_calles": 825,
+   "conectado_pct": 100.0,
+   "con_nombre_pct": 83,
+   "edificios": 407,
+   "huella_pct": 0.3,
+   "altura_min": 2228,
+   "altura_max": 2721
+  },
+  "Venustiano Carranza": {
+   "km2": 34.0,
+   "km_calles": 644,
+   "conectado_pct": 100.0,
+   "con_nombre_pct": 94,
+   "edificios": 27023,
+   "huella_pct": 20.2,
+   "altura_min": 2228,
+   "altura_max": 2245
+  },
+  "Xochimilco": {
+   "km2": 114.5,
+   "km_calles": 1128,
+   "conectado_pct": 100.0,
+   "con_nombre_pct": 73,
+   "edificios": 6590,
+   "huella_pct": 1.1,
+   "altura_min": 2235,
+   "altura_max": 3084
+  },
+  "Álvaro Obregón": {
+   "km2": 96.3,
+   "km_calles": 1164,
+   "conectado_pct": 99.5,
+   "con_nombre_pct": 87,
+   "edificios": 3902,
+   "huella_pct": 2.4,
+   "altura_min": 2261,
+   "altura_max": 3688
+  }
+ }
+}

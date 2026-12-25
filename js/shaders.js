@@ -199,9 +199,9 @@ void main(){float d=vU.x+uW.z+ (texture(uNoise,vW.xz/6.3).r-.5)*.07+(texture(uNo
  vec3 mud=(vM==1?vec3(.03,.055,.035):vec3(.105,.088,.062))*(uAmbU.rgb+uSunC.rgb*uSun.w*.35*shadow(vW,vec3(0,1,0)));float foam=smoothstep(.02,.0,d)*.12;
  float a=clamp(smoothstep(0.,.05,d)*(1.-exp(-d*13.))*1.05+f*.9*smoothstep(0.,.012,d),0.,1.);vec3 c=mix(mud+foam*uAmbU.rgb,r,f)+ggx(N,Vd,uSun.xyz,.09)*uSunC.rgb*uSun.w*.03;o=vec4(fogc(c,vW),max(a,f*step(.004,d)));}`;
 /* ---------- fachadas ---------- */
-GLSL.facV=`layout(location=0)in vec3 aP;layout(location=1)in vec4 aN;layout(location=2)in vec4 aU;layout(location=3)in vec4 aC;layout(location=7)in vec4 aX;
+GLSL.facV=`uniform vec3 uT;layout(location=0)in vec3 aP;layout(location=1)in vec4 aN;layout(location=2)in vec4 aU;layout(location=3)in vec4 aC;layout(location=7)in vec4 aX;
 out vec3 vW;out vec2 vU;flat out vec3 vN;flat out vec4 vD;flat out vec3 vT;flat out ivec4 vS;
-void main(){vW=aP*.1;vN=normalize(vec3(aN.x,0.,aN.y));if(aN.z>.5)vN=vec3(0,1,0);vU=vec2(aU.z-aU.x,aU.y)*.1;vD=vec4(aU.zw*.1,aN.w,aX.w);vT=lin(aC.rgb);vS=ivec4(aX.xyz+.5,int(aC.a*255.+.5));gl_Position=uVP*vec4(vW,1.);}`;
+void main(){vW=aP*.1+uT;vN=normalize(vec3(aN.x,0.,aN.y));if(aN.z>.5)vN=vec3(0,1,0);vU=vec2(aU.z-aU.x,aU.y)*.1;vD=vec4(aU.zw*.1,aN.w,aX.w);vT=lin(aC.rgb);vS=ivec4(aX.xyz+.5,int(aC.a*255.+.5));gl_Position=uVP*vec4(vW,1.);}`;
 GLSL.facF=`in vec3 vW;in vec2 vU;flat in vec3 vN;flat in vec4 vD;flat in vec3 vT;flat in ivec4 vS;out vec4 o;uniform sampler2DArray uMatA,uMatN,uFacA,uFacN;uniform vec4 uOp[40];uniform vec4 uFs[12];uniform vec4 uGs[12];
 // uOp: abertura x0,y0,x1,y1 | uFs: ancho bahía, alto piso, alto PB, material muro | uGs: capa sup A, capa sup B, prof, prof PB
 void main(){if(uQ.w>.5&&uQ.w<1.5&&vW.y<uQ.z-.02)discard;vec3 Vd=uCam.xyz-vW;float D=length(Vd);Vd/=D;
