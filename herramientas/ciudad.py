@@ -151,13 +151,17 @@ def ciclo(t):
         if t.get(k) in ok: v |= b
         if t.get(k) in bus: v |= 4
     return v
-E = []; NP = {}
+E = []; NP = {}; ALI = defaultdict(set)
 for hw, t, ids, xy in W:
     c = CL[hw]; rd = t.get('junction') in ('roundabout', 'circular'); o = t.get('oneway'); ow = o in ('yes', 'true', '1', '-1') or rd or (hw == 'motorway' and o != 'no')
     if o == '-1': ids = ids[::-1]; xy = xy[::-1]
     ln, hf = ancho(hw, t, c, ow); fl = (1 if yes(t, 'bridge') or t.get('bridge') == 'viaduct' else 0) | (2 if yes(t, 'tunnel') else 0) | (4 if rd else 0) | (8 if hw == 'steps' else 0) | (16 if hw.endswith('_link') else 0)
     lay = int(max(-3, min(4, num(t.get('layer'), 0) * (-1 if (t.get('layer') or '').startswith('-') else 1)))); nm = t.get('name', '') if c != 6 or 'name' in t else ''
     bk = 0 if c > 2 else ciclo(t); v = num(t.get('maxspeed'), 0); nobici = c == 5 or t.get('bicycle') == 'no'
+    if nm and c in (1, 2, 5):
+        for k in ('alt_name', 'loc_name', 'official_name', 'short_name', 'old_name', 'ref'):
+            for q in re.split(r'[;/]', t.get(k, '')):
+                if len(q.strip()) > 4 and q.strip() != nm: ALI[nm].add(q.strip()[:44])
     cu = 0; i0 = 0
     for i in range(1, len(ids)):
         cu += float(np.hypot(*(xy[i] - xy[i - 1])))
@@ -361,7 +365,7 @@ if __name__ == '__main__':
                 a, b = st.pop(); g += cel[(a, b)]
                 for q in [(a + u, b + v) for u in (-1, 0, 1) for v in (-1, 0, 1)]:
                     if q in ven: ven.remove(q); st.append(q)
-            c = EM[g].mean(0); q = g[int(np.argmin(np.hypot(*(EM[g] - c).T)))]; calles.append([n, int(CT.query(EM[q])[1]), round(float(EM[q][0])), round(float(EM[q][1]))])
+            c = EM[g].mean(0); q = g[int(np.argmin(np.hypot(*(EM[g] - c).T)))]; al = sorted(ALI.get(n, ())) if max(E[w][2] for w in g) in (1, 2, 5) else []; calles.append([n, int(CT.query(EM[q])[1]), round(float(EM[q][0])), round(float(EM[q][1]))] + ([' '.join(al)[:90]] if al else []))
     calles.sort(key=lambda c: c[0]); lug = []; vis = set()
     for n, k, p in h.poi:
         x, z_ = proj(*p); q = (n, round(float(x) / 400), round(float(z_) / 400))
