@@ -1,0 +1,38 @@
+[     0s] leyendo OSM
+[    16s] vías 287854 áreas 31649 edificios 202633 límites [('6', 'Cocotitlán'), ('6', 'Temamatla'), ('6', 'Xonacatlán'), ('6', 'Chicoloapan'), ('6', 'Nicolás Romero'), ('6', 'Jilotzingo'), ('6', 'Tenango del Aire'), ('6', 'Tecámac'), ('6', 'Cuautitlán Izcalli'), ('6', 'Acolman'), ('6', 'Chiautla'), ('6', 'Tezoyuca'), ('6', 'Atenco'), ('6', 'Chiconcuac'), ('6', 'Coacalco de Berriozábal'), ('6', 'Isidro Fabela'), ('6', 'Totolapan'), ('6', 'Cuernavaca'), ('6', 'Ocuilan'), ('6', 'Lerma'), ('6', 'Iztacalco'), ('6', 'Huitzilac'), ('6', 'Juchitepec'), ('6', 'Tlalnepantla'), ('6', 'Tepoztlán'), ('6', 'Milpa Alta'), ('6', 'Xochimilco'), ('4', 'Morelos'), ('6', 'Chimalhuacán'), ('6', 'Texcoco'), ('6', 'Tláhuac'), ('6', 'Chalco'), ('6', 'Ixtapaluca'), ('6', 'Valle de Chalco Solidaridad'), ('6', 'Nezahualcóyotl'), ('6', 'Venustiano Carranza'), ('6', 'La Paz'), ('6', 'Iztapalapa'), ('6', 'Ecatepec de Morelos'), ('6', 'Tultitlán')] descartes 2
+[    16s] alcaldías 16 ['Azcapotzalco', 'Benito Juárez', 'Coyoacán', 'Cuajimalpa de Morelos', 'Cuauhtémoc', 'Gustavo A. Madero', 'Iztacalco', 'Iztapalapa', 'La Magdalena Contreras', 'Miguel Hidalgo', 'Milpa Alta', 'Tlalpan', 'Tláhuac', 'Venustiano Carranza', 'Xochimilco', 'Álvaro Obregón'] km2 1500
+[    26s] tramos 341637 nodos 268343 km 20952
+[    27s] puntos {'sg': 4951, 'bu': 2891, 'tr': 26890, 'ec': 715, 'to': 959, 'al': 155, 'tw': 4485, 'py': 267, 'me': 455, 'ga': 971} cruces con semáforo 4858
+[    31s] edificios 149688 con altura 10647 áreas 18587 Counter({1: 7568, 2: 3673, 8: 2320, 7: 1655, 22: 601, 5: 568, 3: 522, 20: 479, 4: 371, 9: 345, 24: 325, 6: 88, 21: 54, 23: 18})
+[    32s] infraestructura Counter({7: 4912, 3: 3233, 8: 3055, 6: 1870, 9: 1617, 1: 1603, 10: 1489, 4: 1223, 2: 655, 5: 226})
+[    35s] Overture 2940339 Counter({'Microsoft ML Buildings': 1684190, 'Google Open Buildings': 1073865, 'OpenStreetMap': 182284})
+[    45s] huellas nuevas 1471266 km2 179.4
+[    45s] alturas manifiestos 1 ['v1/manifests/85_EPSG_32614_2023_06_30.json'] | manifiesto v1/manifests/85_EPSG_32614_2023_06_30.json 1512921 { "name": "projects/mmeka-ee/assets/open-buildings-temporal/85_EPSG_32614_2023_06_30", "properties": { "imagery_start_time_epoch_s": 1672560000.0, "inference_time_epoch_s": 1688108400.0, "s2cell_token": "85", "imagery_end_time_epoch_s": 1703664000.0 }, "uriPrefix": "gs://open-buildings-temporal-data/v1/geotiffs/8", "tilesets": [ { "id": "a0", "sources": [ { "uris": [ "5b7c_2023_06_30/tile_zxaUJWqtH_w.tif" ], "affineTransform": { "scaleX": 0.5, "translateX": 615460.0, "scaleY": -0.5, "translateY": 1776464.0 }, "dimensions": {  | mosaicos 4086 766 ['gs://open-buildings-temporal-data/v1/geotiffs/85cd4_2023_06_30/tile_04ZWOPSbzXQ.tif', 'gs://open-buildings-temporal-data/v1/geotiffs/85cd4_2023_06_30/tile_1V-uwDq03Pc.tif'] | mosaicos en la zona 42 ((-99.45282752587379, 19.20908217714605, -99.33360589905227, 19.32230304580976), ('building_fractional_count', 'building_height', 'building_presence'), 3) | con altura 19.3 % percentiles [ 1.5  3.   4.5  6.  11.5 74. ]
+[   114s] relieve (4864, 4096) m/px 18.0 Zócalo [2239.8] Castillo [2264.6] Ajusco [3891.1]
+[   120s] cuadros 0 / 2745
+[   127s] cuadros 400 / 2745
+[   157s] cuadros 800 / 2745
+[   221s] cuadros 1200 / 2745
+[   307s] cuadros 1600 / 2745
+[   386s] cuadros 2000 / 2745
+[   429s] cuadros 2400 / 2745
+[   435s] cuadros con datos 1596 MB 50.4 mayor KB 125
+[   436s] mapa general KB 765
+[   439s] buscador: calles 36176 colonias 2590 lugares 706 Counter({'estacion': 187, 'mercado': 177, 'sitio': 149, 'cerro': 101, 'plaza': 42, 'cultura': 28, 'parque': 21, 'estadio': 1})
+[   439s] edificios finales 2280645 huella km2 222.7
+[   442s] Azcapotzalco {'km2': 33.7, 'km_calles': 605, 'conectado_pct': 99.9, 'con_nombre_pct': 94, 'edificios': 1464, 'huella_pct': 8.0, 'altura_min': 2240, 'altura_max': 2265}
+[   442s] Benito Juárez {'km2': 26.8, 'km_calles': 592, 'conectado_pct': 100.0, 'con_nombre_pct': 96, 'edificios': 5781, 'huella_pct': 9.2, 'altura_min': 2236, 'altura_max': 2287}
+[   442s] Coyoacán {'km2': 54.2, 'km_calles': 949, 'conectado_pct': 99.8, 'con_nombre_pct': 93, 'edificios': 16922, 'huella_pct': 8.9, 'altura_min': 2236, 'altura_max': 2408}
+[   442s] Cuajimalpa de Morelos {'km2': 71.8, 'km_calles': 483, 'conectado_pct': 97.2, 'con_nombre_pct': 79, 'edificios': 9345, 'huella_pct': 2.9, 'altura_min': 2456, 'altura_max': 3784}
+[   442s] Cuauhtémoc {'km2': 32.7, 'km_calles': 667, 'conectado_pct': 100.0, 'con_nombre_pct': 96, 'edificios': 43584, 'huella_pct': 49.4, 'altura_min': 2236, 'altura_max': 2252}
+[   442s] Gustavo A. Madero {'km2': 88.5, 'km_calles': 1660, 'conectado_pct': 99.5, 'con_nombre_pct': 94, 'edificios': 4469, 'huella_pct': 3.3, 'altura_min': 2234, 'altura_max': 2707}
+[   442s] Iztacalco {'km2': 23.2, 'km_calles': 501, 'conectado_pct': 99.9, 'con_nombre_pct': 94, 'edificios': 2045, 'huella_pct': 5.2, 'altura_min': 2232, 'altura_max': 2238}
+[   442s] Iztapalapa {'km2': 113.7, 'km_calles': 2358, 'conectado_pct': 99.7, 'con_nombre_pct': 92, 'edificios': 7758, 'huella_pct': 3.9, 'altura_min': 2229, 'altura_max': 2583}
+[   442s] La Magdalena Contreras {'km2': 63.6, 'km_calles': 382, 'conectado_pct': 99.9, 'con_nombre_pct': 86, 'edificios': 646, 'huella_pct': 0.5, 'altura_min': 2340, 'altura_max': 3744}
+[   442s] Miguel Hidalgo {'km2': 46.6, 'km_calles': 771, 'conectado_pct': 99.7, 'con_nombre_pct': 95, 'edificios': 4334, 'huella_pct': 5.9, 'altura_min': 2243, 'altura_max': 2513}
+[   442s] Milpa Alta {'km2': 298.7, 'km_calles': 769, 'conectado_pct': 100.0, 'con_nombre_pct': 52, 'edificios': 151, 'huella_pct': 0.1, 'altura_min': 2241, 'altura_max': 3596}
+[   442s] Tlalpan {'km2': 315.3, 'km_calles': 1709, 'conectado_pct': 99.9, 'con_nombre_pct': 76, 'edificios': 10913, 'huella_pct': 0.9, 'altura_min': 2237, 'altura_max': 3745}
+[   442s] Tláhuac {'km2': 86.1, 'km_calles': 825, 'conectado_pct': 100.0, 'con_nombre_pct': 83, 'edificios': 407, 'huella_pct': 0.3, 'altura_min': 2228, 'altura_max': 2721}
+[   442s] Venustiano Carranza {'km2': 34.0, 'km_calles': 644, 'conectado_pct': 100.0, 'con_nombre_pct': 94, 'edificios': 27023, 'huella_pct': 20.2, 'altura_min': 2228, 'altura_max': 2245}
+[   442s] Xochimilco {'km2': 114.5, 'km_calles': 1128, 'conectado_pct': 100.0, 'con_nombre_pct': 73, 'edificios': 6590, 'huella_pct': 1.1, 'altura_min': 2235, 'altura_max': 3084}
+[   442s] Álvaro Obregón {'km2': 96.3, 'km_calles': 1164, 'conectado_pct': 99.5, 'con_nombre_pct': 87, 'edificios': 3902, 'huella_pct': 2.4, 'altura_min': 2261, 'altura_max': 3688}
