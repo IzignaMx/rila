@@ -181,7 +181,7 @@ for t, g in h.bld:
     for p in polys(g):
         if p.area < 10 or not ZONA.intersects(p.centroid): continue
         lv = num(t.get('building:levels')); q = num(t.get('height')); H0 = q if q and 2 < q < 320 else (lv * 3.15 + .8 if lv and lv < 90 else 0); k = KB.get(t['building'], 5 if t.get('amenity') == 'place_of_worship' else 0)
-        n = t.get('name', '') if k in (5, 6) or t.get('historic') or t.get('tourism') in ('museum', 'attraction') else ''
+        n = t.get('name', '') if k in (5, 6) or H0 > 45 or t.get('historic') or t.get('tourism') in ('museum', 'attraction') else ''
         B.append(p); BT.append((H0, k, n))
 AR = [(k, n, p) for k, n, g in h.areas for p in polys(shapely.make_valid(pg(g))) if p.area > 25 and ZONA.intersects(p)]
 log('edificios', len(B), 'con altura', sum(1 for b in BT if b[0]), 'áreas', len(AR), Counter(a[0] for a in AR))
@@ -189,7 +189,7 @@ del h.ways, h.bld, h.areas
 
 # ---------- relieve: mosaico Terrarium z13, sin techos en zonas planas
 x0, z0, x1, z1 = [float(v) for v in ZONA.bounds]; I0, J0, I1, J1 = math.floor(x0 / T), math.floor(z0 / T), math.floor(x1 / T), math.floor(z1 / T); ZT = 13
-lo0, la0 = inv(I0 * T - 600, J0 * T - 600); lo1, la1 = inv((I1 + 1) * T + 600, (J1 + 1) * T + 600)
+lo0, la0 = inv(I0 * T - 11000, J0 * T - 11000); lo1, la1 = inv((I1 + 1) * T + 11000, (J1 + 1) * T + 11000)
 def tl(lo, la): r = math.radians(la); return (lo + 180) / 360 * 2 ** ZT, (.5 - math.log(math.tan(r) + 1 / math.cos(r)) / 2 / math.pi) * 2 ** ZT
 a0, b0 = tl(lo0, la0); a1, b1 = tl(lo1, la1); tx0, ty0, tx1, ty1 = int(a0), int(b0), int(a1), int(b1)
 def baja(q):
@@ -221,7 +221,7 @@ def alt(x, z):
 log('relieve', D.shape, 'm/px', round(PXM, 1), 'Zócalo', alt(*proj(-99.1332, 19.4326)).round(1), 'Castillo', alt(*proj(-99.1819, 19.4204)).round(1), 'Ajusco', alt(*proj(-99.2581, 19.2062)).round(1))
 
 # ---------- cuadros
-RB = [e[12].buffer(e[5], quad_segs=3, cap_style='round') if e[2] in (0, 1, 2, 5, 6) and not (e[7] & 2) and not (e[7] & 1 and e[8] > 0 and e[2] in (1, 2, 5)) else None for e in E]
+RB = [e[12].buffer(e[5], quad_segs=3, cap_style='round') if e[2] in (0, 1, 2, 5, 6) and not (e[7] & 2 and (e[2] == 5 or e[13] > 260)) and not (e[7] & 1 and e[8] > 0 and e[2] in (1, 2, 5)) else None for e in E]
 ri = [i for i, g in enumerate(RB) if g is not None]; RT = STRtree([RB[i] for i in ri])
 AT = STRtree([a[2] for a in AR]); BS = STRtree(B)
 BC = shapely.get_coordinates(shapely.centroid(np.array(B))); EM = np.array([e[12].interpolate(.5, normalized=True).coords[0] for e in E])
@@ -328,9 +328,13 @@ if __name__ == '__main__':
         em.append(nm.get(e[6], -1))
     out['ec'] = ('B', [e[2] for e in G]); out['em'] = ('h', em)
     ap = [(n, p) for n, (_, g) in enumerate(AL) for p in polys(g.simplify(12)) if p.area > 1e4]; out['ai'] = ('B', [n for n, _ in ap]); rings(out, 'a', [aro(p.exterior) for _, p in ap], O, .5)
+    ct = max(polys(CD), key=lambda p: p.area).simplify(6); rings(out, 'c', [aro(ct.exterior)], O, .5)
+    # relieve de toda la cuenca cada 256 m, para el horizonte
+    m = 40; nx = (I1 - I0 + 1 + 2 * m // 4) * 4 + 1; ny = (J1 - J0 + 1 + 2 * m // 4) * 4 + 1; rx, rz = (I0 - m // 4) * T, (J0 - m // 4) * T
+    qx, qz = np.meshgrid(rx + np.arange(nx) * 256., rz + np.arange(ny) * 256.); q = np.round(alt(qx, qz)).astype(int); out['r'] = ('h', np.diff(np.c_[np.zeros(ny, int), q], axis=1).ravel()); RG = [rx, rz, nx, ny, 256]
     for key, ks, mn in (('g', (1, 2), 15000), ('w', (20,), 8000)):
         q = [p for k, _, a in AR if k in ks and a.area > mn for p in polys(a.simplify(8)) if p.area > mn]; rings(out, key, [aro(p.exterior) for p in q], O, .5)
-    z = pack({'n': names, 'alc': [a[0] for a in AL], 'T': T, 'paso': 2, 'geo': [GX, GY, MP, W_, H_], 'caja': [I0, J0, I1, J1]}, out); open(f'{OUT}/mapa.bin', 'wb').write(z); log('mapa general KB', len(z) // 1000)
+    z = pack({'n': names, 'alc': [a[0] for a in AL], 'T': T, 'paso': 2, 'rel': RG, 'geo': [GX, GY, MP, W_, H_], 'caja': [I0, J0, I1, J1]}, out); open(f'{OUT}/mapa.bin', 'wb').write(z); log('mapa general KB', len(z) // 1000)
     # ---------- buscador: calles por zona, colonias y lugares
     col = []
     for n, k, p in h.col:
