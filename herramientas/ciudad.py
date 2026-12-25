@@ -205,10 +205,19 @@ with ThreadPoolExecutor(12) as ex:
     for (i, j), m in ex.map(baja, [(i, j) for i in range(tx0, tx1 + 1) for j in range(ty0, ty1 + 1)]): D[(j - ty0) * 256:(j - ty0 + 1) * 256, (i - tx0) * 256:(i - tx0 + 1) * 256] = m
 PXM = Z17 / (256 * 2 ** ZT) * MP   # metros por pixel del mosaico
 D = ndi.median_filter(D, 3); fino = ndi.gaussian_filter(D, 70 / PXM); bajo = ndi.gaussian_filter(ndi.percentile_filter(D, 28, size=int(420 / PXM) | 1), 260 / PXM)
-gr = ndi.gaussian_filter(D, 330 / PXM); gy_, gx_ = np.gradient(gr, PXM); pend = ndi.gaussian_filter(np.hypot(gx_, gy_), 200 / PXM); w = np.clip((pend - .012) / .03, 0, 1); REL = bajo * (1 - w) + fino * w
+gr = ndi.gaussian_filter(D, 210 / PXM); gy_, gx_ = np.gradient(gr, PXM); pend = ndi.gaussian_filter(np.hypot(gx_, gy_), 200 / PXM); w = np.clip((pend - .016) / .03, 0, 1); REL = bajo * (1 - w) + fino * w
 def alt(x, z):
     x, z = np.atleast_1d(x, z); X = (np.asarray(x) / MP + W_ / 2 + GX) / Z17 * 2 ** ZT; Y = (np.asarray(z) / MP + H_ / 2 + GY) / Z17 * 2 ** ZT
     return ndi.map_coordinates(REL, [(Y - ty0) * 256 - .5, (X - tx0) * 256 - .5], order=1, mode='nearest')
+# la zona original ya tenía un relieve afinado a mano: se conserva y se funde en 500 m
+def previo():
+    import base64
+    b = zlib.decompress(base64.b64decode(re.search(r'CITY_B64="([^"]+)"', open('js/city.js').read()).group(1)), -15); n = int.from_bytes(b[:4], 'little'); q = json.loads(b[4:4 + n]); o = (4 + n + 3) & ~3
+    k = next(a for a in q['a'] if a[0] == 'hz'); nx, ny, gs = q['hg']; return np.frombuffer(b, np.int16, k[3], o + k[2]).astype(int).reshape(ny, nx).cumsum(1) / 100 + 2200, gs, q['W'], q['H']
+PV, PG, PW, PH = previo(); alt0 = alt
+def alt(x, z):
+    x, z = np.atleast_1d(x, z); a = alt0(x, z); b = ndi.map_coordinates(PV, [(z + PH / 2) / PG, (x + PW / 2) / PG], order=1, mode='nearest')
+    d = np.minimum(PW / 2 - np.abs(x), PH / 2 - np.abs(z)); f = np.clip(d / 420, 0, 1); f = f * f * (3 - 2 * f); return a * (1 - f) + b * f
 log('relieve', D.shape, 'm/px', round(PXM, 1), 'Zócalo', alt(*proj(-99.1332, 19.4326)).round(1), 'Castillo', alt(*proj(-99.1819, 19.4204)).round(1), 'Ajusco', alt(*proj(-99.2581, 19.2062)).round(1))
 
 # ---------- cuadros
@@ -308,20 +317,20 @@ if __name__ == '__main__':
             if r: TS.append(r)
             if n % 400 == 0: log('cuadros', n, '/', len(L))
     TS.sort(); peso = sum(t[2] for t in TS); log('cuadros con datos', len(TS), 'MB', round(peso / 1e6, 1), 'mayor KB', max(t[2] for t in TS) // 1000)
-    # ---------- mapa general: avenidas, límites, parques y agua, en metros
+    # ---------- mapa general: avenidas, límites, parques y agua, en pasos de 2 m
     def alc(p):
         q = Point(p); return next((n for n, a in enumerate(AL) if a[1].contains(q)), -1)
     for a in AL: shapely.prepare(a[1])
     out = {}; O = np.zeros(2); nm = {}; names = []
-    G = [e for e in E if e[2] in (1, 2, 5) and not (e[7] & 16)]; rings(out, 'e', [e[12].simplify(4).coords for e in G], O, 1); em = []
+    G = [e for e in E if e[2] in (1, 2, 5) and not (e[7] & 16)]; rings(out, 'e', [e[12].simplify(4).coords for e in G], O, .5); em = []
     for e in G:
         if e[6] and e[6] not in nm: nm[e[6]] = len(names); names.append(e[6])
         em.append(nm.get(e[6], -1))
     out['ec'] = ('B', [e[2] for e in G]); out['em'] = ('h', em)
-    ap = [(n, p) for n, (_, g) in enumerate(AL) for p in polys(g.simplify(12)) if p.area > 1e4]; out['ai'] = ('B', [n for n, _ in ap]); rings(out, 'a', [aro(p.exterior) for _, p in ap], O, 1)
+    ap = [(n, p) for n, (_, g) in enumerate(AL) for p in polys(g.simplify(12)) if p.area > 1e4]; out['ai'] = ('B', [n for n, _ in ap]); rings(out, 'a', [aro(p.exterior) for _, p in ap], O, .5)
     for key, ks, mn in (('g', (1, 2), 15000), ('w', (20,), 8000)):
-        q = [p for k, _, a in AR if k in ks and a.area > mn for p in polys(a.simplify(8)) if p.area > mn]; rings(out, key, [aro(p.exterior) for p in q], O, 1)
-    z = pack({'n': names, 'alc': [a[0] for a in AL], 'T': T, 'geo': [GX, GY, MP, W_, H_], 'caja': [I0, J0, I1, J1]}, out); open(f'{OUT}/mapa.bin', 'wb').write(z); log('mapa general KB', len(z) // 1000)
+        q = [p for k, _, a in AR if k in ks and a.area > mn for p in polys(a.simplify(8)) if p.area > mn]; rings(out, key, [aro(p.exterior) for p in q], O, .5)
+    z = pack({'n': names, 'alc': [a[0] for a in AL], 'T': T, 'paso': 2, 'geo': [GX, GY, MP, W_, H_], 'caja': [I0, J0, I1, J1]}, out); open(f'{OUT}/mapa.bin', 'wb').write(z); log('mapa general KB', len(z) // 1000)
     # ---------- buscador: calles por zona, colonias y lugares
     col = []
     for n, k, p in h.col:
