@@ -222,9 +222,7 @@ def alt(x, z):
     return ndi.map_coordinates(REL, [(Y - ty0) * 256 - .5, (X - tx0) * 256 - .5], order=1, mode='nearest')
 # la zona original ya tenía un relieve afinado a mano: se conserva y se funde en 500 m
 def previo():
-    import base64
-    b = zlib.decompress(base64.b64decode(re.search(r'CITY_B64="([^"]+)"', open('js/city.js').read()).group(1)), -15); n = int.from_bytes(b[:4], 'little'); q = json.loads(b[4:4 + n]); o = (4 + n + 3) & ~3
-    k = next(a for a in q['a'] if a[0] == 'hz'); nx, ny, gs = q['hg']; return np.frombuffer(b, np.int16, k[3], o + k[2]).astype(int).reshape(ny, nx).cumsum(1) / 100 + 2200, gs, q['W'], q['H']
+    q = np.load(os.path.join(os.path.dirname(os.path.abspath(__file__)), 'relieve_centro.npz')); return q['h'].astype(int).cumsum(1) / 100 + 2200, float(q['gs']), float(q['W']), float(q['H'])
 PV, PG, PW, PH = previo(); alt0 = alt
 def alt(x, z):
     x, z = np.atleast_1d(x, z); a = alt0(x, z); b = ndi.map_coordinates(PV, [(z + PH / 2) / PG, (x + PW / 2) / PG], order=1, mode='nearest')

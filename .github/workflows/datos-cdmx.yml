@@ -16,8 +16,8 @@ jobs:
     runs-on: ubuntu-latest
     timeout-minutes: 90
     steps:
-      - uses: actions/checkout@v4
-      - uses: actions/cache@v4
+      - uses: actions/checkout@v5
+      - uses: actions/cache@v5
         with:
           path: fuente
           key: osm-cdmx-2026-12
@@ -38,7 +38,6 @@ jobs:
       - name: Construir cuadros
         run: set -o pipefail; mkdir -p salida; v/bin/python -u herramientas/ciudad.py fuente salida 2>&1 | tee salida/registro.txt
       - name: Guardar en datos-cdmx
-        if: always()
         run: |
           cd salida && git init -qb datos-cdmx && git add -A
           git -c user.name='github-actions[bot]' -c user.email='41898282+github-actions[bot]@users.noreply.github.com' commit -qm "Datos de la CDMX, generados desde ${GITHUB_SHA::7}"
