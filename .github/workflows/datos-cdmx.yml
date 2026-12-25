@@ -1,0 +1,45 @@
+# Descarga OpenStreetMap y relieve, y guarda la ciudad en cuadros en la rama datos-cdmx.
+# Solo corre al cambiar las herramientas en la rama de trabajo, o a mano. No toca main ni el sitio.
+name: Datos de la CDMX
+on:
+  workflow_dispatch:
+  push:
+    branches: [ciudad-completa]
+    paths: ['herramientas/**', '.github/workflows/datos-cdmx.yml']
+permissions:
+  contents: write
+concurrency:
+  group: datos-cdmx
+  cancel-in-progress: true
+jobs:
+  datos:
+    runs-on: ubuntu-latest
+    timeout-minutes: 90
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/cache@v4
+        with:
+          path: fuente
+          key: osm-cdmx-2026-12
+      - name: Herramientas
+        run: |
+          sudo apt-get update -qq && sudo apt-get install -yqq osmium-tool
+          python3 -m venv v && v/bin/pip -q install osmium shapely numpy scipy pillow requests
+      - name: Extracto de OpenStreetMap
+        run: |
+          mkdir -p fuente
+          if [ ! -s fuente/cdmx.osm.pbf ]; then
+            curl -fsSL --retry 4 -o mexico.osm.pbf https://download.geofabrik.de/north-america/mexico-latest.osm.pbf
+            osmium extract -s smart -S types=multipolygon,boundary -b -99.42,19.00,-98.88,19.64 mexico.osm.pbf -o fuente/cdmx.osm.pbf
+            osmium fileinfo -g header.option.osmosis_replication_timestamp mexico.osm.pbf > fuente/fecha.txt || true
+            rm mexico.osm.pbf
+          fi
+          ls -la fuente
+      - name: Construir cuadros
+        run: set -o pipefail; mkdir -p salida; v/bin/python -u herramientas/ciudad.py fuente salida 2>&1 | tee salida/registro.txt
+      - name: Guardar en datos-cdmx
+        if: always()
+        run: |
+          cd salida && git init -qb datos-cdmx && git add -A
+          git -c user.name='github-actions[bot]' -c user.email='41898282+github-actions[bot]@users.noreply.github.com' commit -qm "Datos de la CDMX, generados desde ${GITHUB_SHA::7}"
+          git push -qf "https://x-access-token:${{ github.token }}@github.com/${{ github.repository }}" datos-cdmx
