@@ -1,6 +1,6 @@
 # Rila
 
-Simulador de ciclismo urbano en la Ciudad de México. Se juega en el navegador, en primera o tercera persona, sobre calles, edificios y relieve reales entre Chapultepec y el Zócalo.
+Simulador de ciclismo urbano en la Ciudad de México. Se juega en el navegador, en primera o tercera persona, sobre las calles y el relieve reales de las 16 alcaldías.
 
 **Jugar:** https://izignamx.github.io/rila/
 
@@ -10,6 +10,7 @@ Simulador de ciclismo urbano en la Ciudad de México. Se juega en el navegador, 
 - Autos, taxis, motos, camiones, transporte público y peatones.
 - Baches, coladeras, charcos, lluvia, inundación, contingencia ambiental y ciclo de día y noche.
 - Un día completo en seis trayectos, tres retos y rodada libre desde la calle que elijas en el mapa.
+- Mapa de toda la ciudad con buscador de calles, colonias y lugares, y rutas a cualquier destino.
 - Controles para teclado, control de juego y pantalla táctil.
 
 ## Controles
@@ -42,13 +43,15 @@ Abre http://localhost:8000.
 | Archivo | Contenido |
 | --- | --- |
 | `index.html` | Interfaz, estilos y orden de carga |
-| `js/city.js` | Datos de la ciudad, comprimidos |
+| `datos/` | La ciudad en cuadros de 1 km, mapa general y buscador |
+| `js/cuadros.js` | Carga y suelta cuadros según avanzas |
+| `herramientas/ciudad.py` | Genera `datos/` desde OpenStreetMap, por medio de GitHub Actions en la rama `ciudad-completa` |
 | `js/gl.js`, `js/shaders.js`, `js/render.js` | Motor gráfico WebGL2 |
 | `js/tex.js` | Texturas generadas por código |
 | `js/world.js` | Relieve, calles y edificios |
 | `js/models.js`, `js/veh.js`, `js/gente.js` | Bici, vehículos y personas |
 | `js/sim.js`, `js/traffic.js` | Física de la bici, tráfico y peatones |
-| `js/mapa.js` | Mapa completo y punto de inicio |
+| `js/mapa.js` | Mapa completo, buscador, rutas y punto de inicio |
 | `js/audio.js` | Sonido sintetizado |
 | `js/game.js` | Misiones, cámara, controles y ciclo principal |
 
@@ -56,6 +59,7 @@ Los archivos de `js/` comparten un mismo ámbito global, así que el orden de ca
 
 ## Datos y créditos
 
-- Calles, edificios y áreas: © colaboradores de [OpenStreetMap](https://www.openstreetmap.org/copyright), bajo [ODbL 1.0](https://opendatacommons.org/licenses/odbl/1-0/). `js/city.js` es una base derivada y conserva esa licencia.
-- Relieve: SRTM, NASA.
+- Calles, edificios y áreas: © colaboradores de [OpenStreetMap](https://www.openstreetmap.org/copyright), bajo [ODbL 1.0](https://opendatacommons.org/licenses/odbl/1-0/). La carpeta `datos/` es una base derivada y conserva esa licencia.
+- Relieve: Terrain Tiles en AWS, con datos de SRTM, NASA y otras fuentes.
+- Donde OpenStreetMap no registra edificios, el juego levanta casas inventadas sobre las manzanas reales.
 - Los comercios, anuncios y placas son inventados. Algunos sentidos de calle y nombres se infirieron, por lo que el juego no sirve para navegar en la vida real.
