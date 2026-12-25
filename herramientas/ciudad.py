@@ -374,7 +374,8 @@ def cuadro(ij):
         q = [(n, r) for n, p in enumerate(P) for r in p.interiors if Polygon(r).area > 20]; out[key + 'i'] = ('H', [n for n, _ in q]); rings(out, key + 'h', [aro(r) for _, r in q], o)
     # edificios: primero los de OpenStreetMap, luego las huellas automáticas separadas en predios
     bl = []; bn = {}; tot = 0; caja = bx.buffer(120); LIB = unary_union([g for t_ in (UP, VUP) for g in t_.geometries[t_.query(caja, predicate='intersects')]]) if len(UP.query(caja)) or len(VUP.query(caja)) else None; PA = [AND.geometries[q] for q in AND.query(caja, predicate='intersects')]; PT_ = STRtree(PA) if PA else None; CL_ = cKDTree(CO[[q for a in (-1, 0, 1) for b in (-1, 0, 1) for q in bC.get((i + a, j + b), [])]]) if any(bC.get((i + a, j + b)) for a in (-1, 0, 1) for b in (-1, 0, 1)) else None
-    def mete(p, H0, k, n):
+    U0, U1 = (U.buffer(.4, quad_segs=2), U.buffer(1.5, quad_segs=2)) if U is not None else (None, None)
+    def mete(p, H0, k, n, U=U0):
         nonlocal tot
         if U is not None and p.intersects(U):
             a = p.area; p = max(polys(p.difference(U)), key=lambda v: v.area, default=None)
@@ -400,12 +401,16 @@ def cuadro(ij):
             bl.append((p, round(H1 * 10), k1 + (16 if H0 or h_ else 0) + (32 if com else 0))); tot += a
     for q in bB.get(ij, []): mete(B[q], *BT[q])
     # camellones y franjas angostas entre calles: ahí las huellas automáticas son camiones, puestos o sombras
-    ANG = [p for p in M if 2 * p.area / max(1, p.exterior.difference(bx.exterior.buffer(.2)).length) < 8.5]; ANT = STRtree(ANG) if ANG else None
+    UM = [RB[ri[q]] for q in RT.query(bx.buffer(8), predicate='intersects') if E[ri[q]][2] in (1, 2, 5) and E[ri[q]][3]]; UM = unary_union(UM).buffer(2.4) if UM else None; ANG = []
+    for p in M:
+        e_ = p.exterior.difference(bx.exterior.buffer(.2)); w_ = 2 * p.area / max(1, e_.length)
+        if w_ < 8.5 or w_ < 32 and UM is not None and e_.intersection(UM).length > e_.length * .7: ANG.append(p)
+    ANT = STRtree(ANG) if ANG else None
     for q in bO.get(ij, []):
         p = OG[q]
         if ANT is not None and len(ANT.query(shapely.centroid(p), predicate='within')): continue
         pub = ut is not None and any(us[w][0] in (3, 4, 7) for w in ut.query(shapely.centroid(p), predicate='within')); h_ = OH[q]
-        for g in ([p] if p.area < 190 or pub or (p.area > 900 and alt_ed(p) > 13) else lotes(p, rnd)): mete(g, h_ if h_ > 2.5 else 0, 0, '')
+        for g in ([p] if p.area < 190 or pub or (p.area > 900 and alt_ed(p) > 13) else lotes(p, rnd)): mete(g, h_ if h_ > 2.5 else 0, 0, '', U1)
     hdr['ml'] = 1
     rings(out, 'b', [aro(b[0].exterior) for b in bl], o); out['bh'] = ('H', [b[1] for b in bl]); out['bk'] = ('B', [b[2] for b in bl]); hdr['bn'] = bn
     # calles
@@ -429,7 +434,6 @@ def cuadro(ij):
             g = v[3].difference(UA); q += [(*v[:3], w, 0, 0) for w in getattr(g, 'geoms', [g]) if w.geom_type == 'LineString' and w.length > 3]
         else: q.append(v)
     rings(out, 'v', [v[3].coords for v in q], o); out['va'] = ('B', [round(v[4] * 10) for v in q]); out['vb'] = ('B', [round(v[5] * 10) for v in q])
-    rings(out, 'd', [aro(p.exterior) for p in polys(LIB.intersection(bx).simplify(.5)) if p.area > 6] if LIB is not None else [], o)
     out['vt'] = ('B', [v[0] for v in q]); out['vl'] = ('B', [min(5, v[1]) for v in q]); out['vf'] = ('B', [v[2] for v in q])
     G = [a[2] for a in us if a[0] == 24]; rings(out, 'p', [aro(p.exterior) for g in G for p in polys(g.intersection(bx).simplify(.3)) if p.area > 12], o)
     # relieve cada 32 m, en decímetros, con diferencias por renglón
