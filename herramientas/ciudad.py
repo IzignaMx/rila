@@ -7,7 +7,7 @@ Formato de cada cuadro: deflate(uint32 largo + JSON {a:[[clave,tipo,inicio,largo
 import sys, os, json, zlib, math, io, re, time, random
 from collections import defaultdict, Counter
 from concurrent.futures import ThreadPoolExecutor
-from multiprocessing import Pool
+from multiprocessing import get_context
 import numpy as np, shapely, osmium, requests
 from shapely import STRtree, box, LineString, Point, Polygon
 from shapely.ops import unary_union
@@ -207,7 +207,7 @@ PXM = Z17 / (256 * 2 ** ZT) * MP   # metros por pixel del mosaico
 D = ndi.median_filter(D, 3); fino = ndi.gaussian_filter(D, 70 / PXM); bajo = ndi.gaussian_filter(ndi.percentile_filter(D, 28, size=int(420 / PXM) | 1), 260 / PXM)
 gr = ndi.gaussian_filter(D, 330 / PXM); gy_, gx_ = np.gradient(gr, PXM); pend = ndi.gaussian_filter(np.hypot(gx_, gy_), 200 / PXM); w = np.clip((pend - .012) / .03, 0, 1); REL = bajo * (1 - w) + fino * w
 def alt(x, z):
-    X = (np.asarray(x) / MP + W_ / 2 + GX) / Z17 * 2 ** ZT; Y = (np.asarray(z) / MP + H_ / 2 + GY) / Z17 * 2 ** ZT
+    x, z = np.atleast_1d(x, z); X = (np.asarray(x) / MP + W_ / 2 + GX) / Z17 * 2 ** ZT; Y = (np.asarray(z) / MP + H_ / 2 + GY) / Z17 * 2 ** ZT
     return ndi.map_coordinates(REL, [(Y - ty0) * 256 - .5, (X - tx0) * 256 - .5], order=1, mode='nearest')
 log('relieve', D.shape, 'm/px', round(PXM, 1), 'Zócalo', alt(*proj(-99.1332, 19.4326)).round(1), 'Castillo', alt(*proj(-99.1819, 19.4204)).round(1), 'Ajusco', alt(*proj(-99.2581, 19.2062)).round(1))
 
@@ -303,7 +303,7 @@ def cuadro(ij):
     return i, j, len(z), len(M), len(bl), round(tot), len(es), hdr['dentro']
 if __name__ == '__main__':
     os.makedirs(f'{OUT}/t', exist_ok=True); L = [(i, j) for i in range(I0, I1 + 1) for j in range(J0, J1 + 1)]; TS = []
-    with Pool(os.cpu_count()) as pool:
+    with get_context('fork').Pool(os.cpu_count()) as pool:
         for n, r in enumerate(pool.imap_unordered(cuadro, L, chunksize=4)):
             if r: TS.append(r)
             if n % 400 == 0: log('cuadros', n, '/', len(L))
