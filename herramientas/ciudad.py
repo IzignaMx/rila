@@ -227,7 +227,7 @@ SUBE = defaultdict(int)
 for hw, t, P in h.ways:
     if hw in ('steps', 'footway', 'path') and not yes(t, 'bridge'):
         a, b = P[0][0] in h.fb, P[-1][0] in h.fb
-        if a != b and (hw == 'steps' or t.get('ramp') or t.get('incline')): h.lin.append((10, 1, P if b else P[::-1])); SUBE[(P[0] if a else P[-1])[0]] += 1
+        if a != b and (hw == 'steps' or t.get('ramp') or t.get('incline')): h.lin.append((10, 1, P if a else P[::-1])); SUBE[(P[0] if a else P[-1])[0]] += 1
 # altura de las vías: los viaductos mandan y bajan con pendiente suave hasta el suelo
 RH = {}; RA = defaultdict(list)
 for k, l, P in h.lin:
